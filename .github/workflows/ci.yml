@@ -1,0 +1,26 @@
+# Runs on every push: compiles the Java code, runs the test suite and the examples,
+# and checks that the web demo gives exactly the same results as the Java program.
+name: Build and test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Compile and run the test suite
+        run: ./test.sh
+      - name: Run the built-in examples (normal + boundary cases)
+        run: java -cp out kasai.Main --examples
+      - name: Check the web demo matches the Java program
+        run: node tools/check-web-matches-java.js

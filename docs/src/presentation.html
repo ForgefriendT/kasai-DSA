@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kasai LCP: Presentation</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font-family: "DejaVu Sans", "Segoe UI", Arial, sans-serif; color: #e6edf7; }
+  .slide { width: 1280px; height: 720px; position: relative; overflow: hidden; page-break-after: always;
+           background: radial-gradient(circle at 85% 10%, #123b5c 0, transparent 45%), radial-gradient(circle at 5% 95%, #1f1147 0, transparent 40%), #0a0f1c;
+           padding: 54px 70px; }
+  .slide:last-child { page-break-after: auto; }
+  .num { position: absolute; right: 40px; bottom: 26px; color: #5b6b85; font-size: 14px; }
+  .foot { position: absolute; left: 70px; bottom: 26px; color: #5b6b85; font-size: 13px; }
+  h1 { font-size: 52px; margin: 0; line-height: 1.1; }
+  h2 { font-size: 38px; margin: 0 0 6px; }
+  .kicker { color: #22d3ee; font-size: 16px; letter-spacing: 3px; text-transform: uppercase; margin-bottom: 10px; }
+  .lead { font-size: 22px; color: #b6c3d6; margin: 8px 0 22px; line-height: 1.45; }
+  p, li { font-size: 21px; line-height: 1.5; }
+  ul { padding-left: 26px; margin: 8px 0; }
+  .mono, code, pre { font-family: "DejaVu Sans Mono", Consolas, monospace; }
+  code { background: #17223a; padding: 1px 6px; border-radius: 5px; font-size: .92em; }
+  pre { background: #0f172a; border: 1px solid #22314f; border-left: 4px solid #22c55e; border-radius: 10px; padding: 16px 20px; font-size: 18px; line-height: 1.5; margin: 0; }
+  .cy { color: #22d3ee; } .vi { color: #a78bfa; } .gr { color: #34d399; } .am { color: #fbbf24; } .pk { color: #f472b6; } .rd { color: #fb7185; } .mu { color: #8796ad; }
+  .card { background: #111a2e; border: 1px solid #22314f; border-radius: 14px; padding: 18px 22px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  table { border-collapse: collapse; width: 100%; font-size: 19px; }
+  th, td { border-bottom: 1px solid #22314f; padding: 8px 10px; text-align: left; }
+  th { color: #8796ad; font-weight: normal; text-transform: uppercase; font-size: 14px; letter-spacing: 1px; }
+  td.c, th.c { text-align: center; }
+  .tiles { display: inline-flex; gap: 6px; vertical-align: middle; }
+  .tiles span { width: 44px; height: 48px; line-height: 48px; text-align: center; border-radius: 9px; background: #17223a; border: 1px solid #2c3d60; font-family: "DejaVu Sans Mono", monospace; font-size: 24px; }
+  .tiles span.g { background: #0f3b2c; border-color: #34d399; color: #6ee7b7; }
+  .tiles span.y { background: #3b2a08; border-color: #fbbf24; color: #fcd34d; }
+  .tiles span.d { color: #4b5a74; }
+  .big { font-size: 30px; }
+  .pill { display: inline-block; padding: 4px 14px; border-radius: 999px; font-size: 16px; border: 1px solid; }
+  img.shot { border-radius: 12px; border: 1px solid #22314f; display: block; }
+  .center { text-align: center; }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="slide" style="display:flex;flex-direction:column;justify-content:center">
+  <div class="kicker">DSA III · Case Study 89 · CO3</div>
+  <h1>Suffix Similarity Report</h1>
+  <h1 class="cy" style="font-size:40px;margin-top:8px">with Kasai's LCP algorithm</h1>
+  <p class="lead" style="margin-top:26px">Suffix array → rank array → LCP array in Java, with a live animated web demo</p>
+  <div style="margin-top:40px;font-size:20px;line-height:1.7">
+    <b>Fauzan Baig</b> · Roll No. 150096724092<br>
+    <span class="mu">B.Tech CSE 2024–28 · Semester V · Cohort Elon Musk</span>
+  </div>
+  <div style="position:absolute;right:70px;top:170px;font-family:'DejaVu Sans Mono',monospace;font-size:22px;line-height:1.75;color:#5b6b85">
+    <div>a</div><div><span class="gr">a</span>na</div><div><span class="gr">ana</span>na</div><div>banana</div><div>na</div><div><span class="gr">na</span>na</div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <div class="kicker">The problem</div>
+  <h2>What the analytics team needs</h2>
+  <div class="card" style="margin:18px 0 26px;font-size:22px;line-height:1.5">
+    “A text analytics team needs the <b class="gr">common-prefix lengths of consecutive suffixes in sorted order</b>.
+    Develop a Java program using <b>Kasai LCP</b> to solve the modeled problem. Justify the choice of algorithm.”
+  </div>
+  <div class="grid2">
+    <div>
+      <p class="mu" style="margin:0 0 4px">Objectives</p>
+      <ul><li>Accept one text string</li><li>Build <span class="cy">suffix array</span> and inverse <span class="vi">rank</span></li><li>Compute <span class="gr">LCP</span> using Kasai</li><li>Verify selected adjacent suffix pairs</li></ul>
+    </div>
+    <div>
+      <p class="mu" style="margin:0 0 4px">Why anyone cares</p>
+      <ul><li>Max LCP = <b>longest repeated substring</b></li><li>Duplicate / plagiarism detection</li><li>DNA repeats, compression, fast search</li></ul>
+    </div>
+  </div>
+  <div class="num">2</div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <div class="kicker">Key terms, from zero</div>
+  <h2>Suffixes of “banana”, sorted</h2>
+  <div class="grid2" style="margin-top:20px;align-items:start">
+    <table>
+      <tr><th class="c">r</th><th class="c">SA[r]</th><th>suffix</th><th class="c">LCP[r]</th></tr>
+      <tr><td class="c">0</td><td class="c cy">5</td><td class="mono">a</td><td class="c gr">0</td></tr>
+      <tr><td class="c">1</td><td class="c cy">3</td><td class="mono"><span class="gr">a</span>na</td><td class="c gr">1</td></tr>
+      <tr><td class="c">2</td><td class="c cy">1</td><td class="mono"><span class="gr">ana</span>na</td><td class="c gr">3</td></tr>
+      <tr><td class="c">3</td><td class="c cy">0</td><td class="mono">banana</td><td class="c gr">0</td></tr>
+      <tr><td class="c">4</td><td class="c cy">4</td><td class="mono">na</td><td class="c gr">0</td></tr>
+      <tr><td class="c">5</td><td class="c cy">2</td><td class="mono"><span class="gr">na</span>na</td><td class="c gr">2</td></tr>
+    </table>
+    <div style="font-size:20px;line-height:1.6">
+      <p style="margin:0 0 12px"><b>Suffix</b>: the text from position i to the end.</p>
+      <p style="margin:0 0 12px"><b class="cy">Suffix array</b>: where each sorted suffix starts.<br><code>[5, 3, 1, 0, 4, 2]</code></p>
+      <p style="margin:0 0 12px"><b class="vi">Rank</b>: the inverse, “suffix i is r-th”.<br><code>[3, 2, 5, 1, 4, 0]</code> &nbsp; <span class="mu">rank[SA[r]] = r</span></p>
+      <p style="margin:0"><b class="gr">LCP[r]</b>: letters shared with the row above.<br><code>[0, 1, 3, 0, 0, 2]</code></p>
+    </div>
+  </div>
+  <div class="num">3</div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <div class="kicker">Design</div>
+  <h2>A pipeline of four small classes</h2>
+  <div style="display:flex;align-items:center;gap:14px;margin-top:60px">
+    <div class="card center" style="width:150px"><div class="big">T</div><div class="mu">text</div></div><div class="big mu">→</div>
+    <div class="card center" style="width:220px;border-color:#22d3ee"><b class="cy">SuffixArrayBuilder</b><div class="mu" style="font-size:16px;margin-top:6px">prefix doubling<br>O(n log² n)</div></div><div class="big mu">→</div>
+    <div class="card center" style="width:200px;border-color:#a78bfa"><b class="vi">RankArrayBuilder</b><div class="mu" style="font-size:16px;margin-top:6px">rank[SA[r]] = r<br>O(n)</div></div><div class="big mu">→</div>
+    <div class="card center" style="width:200px;border-color:#34d399"><b class="gr">KasaiLcpBuilder</b><div class="mu" style="font-size:16px;margin-top:6px">carries h<br>O(n)</div></div><div class="big mu">→</div>
+    <div class="card center" style="width:190px;border-color:#fbbf24"><b class="am">PairVerifier</b><div class="mu" style="font-size:16px;margin-top:6px">direct recount<br>PASS / FAIL</div></div>
+  </div>
+  <div class="grid3" style="margin-top:60px">
+    <div><b>One job per class</b><p class="mu" style="font-size:18px">The file name says what it builds. <code>core/</code> holds the algorithms, <code>verify/</code>, <code>report/</code> and <code>bench/</code> the rest.</p></div>
+    <div><b>Naive LCP kept too</b><p class="mu" style="font-size:18px">The O(n²) straightforward method runs alongside so the two can be compared.</p></div>
+    <div><b>Same code, two faces</b><p class="mu" style="font-size:18px">Java console program plus a web demo whose JS is checked against Java on 300 texts.</p></div>
+  </div>
+  <div class="num">4</div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <div class="kicker">Step 1 · Suffix array</div>
+  <h2>Prefix doubling: sort by 1, 2, 4 … letters</h2>
+  <p class="lead">Each round sorts by the pair <span class="mono">(rank[i], rank[i+k])</span>, so the sorted length doubles. A suffix that has ended gets −1 and sorts first.</p>
+  <table>
+    <tr><th>round</th><th>key for i = 0 … 5 (b a n a n a)</th><th>order</th><th>new ranks</th></tr>
+    <tr><td>start</td><td class="mono">98 97 110 97 110 97</td><td class="mu">first letter</td><td class="mono">98 97 110 97 110 97</td></tr>
+    <tr><td>k = 1</td><td class="mono" style="font-size:17px">(98,97) (97,110) (110,97) (97,110) (110,97) (97,−1)</td><td class="mono">5 1 3 0 2 4</td><td class="mono">2 1 3 1 3 0 <span class="am">ties</span></td></tr>
+    <tr><td>k = 2</td><td class="mono" style="font-size:17px">(2,3) (1,1) (3,3) (1,0) (3,−1) (0,−1)</td><td class="mono cy"><b>5 3 1 0 4 2</b></td><td class="mono">3 2 5 1 4 0 <span class="gr">all distinct ✓</span></td></tr>
+  </table>
+  <p style="margin-top:26px">At most <b>log n</b> rounds × an O(n log n) sort = <b>O(n log² n)</b>.</p>
+  <p class="mu" style="font-size:18px">Step 2, rank: one loop, <code>rank[SA[r]] = r</code>, O(n). It lets Kasai find any suffix's sorted neighbour instantly: <code>SA[rank[i] − 1]</code>.</p>
+  <div class="num">5</div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <div class="kicker">Step 3 · The Kasai idea</div>
+  <h2>“Lose one letter, lose at most one match”</h2>
+  <div style="margin-top:34px;font-size:22px">
+    <div style="margin-bottom:16px">step i = 1 &nbsp;
+      <span class="tiles"><span class="g">a</span><span class="g">n</span><span class="g">a</span><span>n</span><span>a</span></span> &nbsp;vs&nbsp;
+      <span class="tiles"><span class="g">a</span><span class="g">n</span><span class="g">a</span></span>
+      &nbsp; <b class="gr">LCP = 3</b></div>
+    <div class="mu" style="margin:0 0 16px 120px">↓ drop the first letter of both</div>
+    <div>step i = 2 &nbsp;
+      <span class="tiles"><span class="y">n</span><span class="y">a</span><span>n</span><span>a</span></span> &nbsp;vs&nbsp;
+      <span class="tiles"><span class="y">n</span><span class="y">a</span></span>
+      &nbsp; <b class="am">2 known for free</b>, start at h = 2</div>
+  </div>
+  <div class="card" style="margin-top:36px;font-size:24px;text-align:center">
+    LCP(suffix i+1) ≥ LCP(suffix i) − 1 &nbsp;⇒&nbsp; visit suffixes in <b>text order</b>, carry <b class="am">h</b>, never re-compare.
+  </div>
+  <div class="num">6</div>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <div class="kicker">Step 3 · Kasai in code</div>
+  <h2>The whole algorithm is one loop</h2>
+  <div class="grid2" style="grid-template-columns:1.35fr 1fr;margin-top:20px">
+<pre><span class="mu">// KasaiLcpBuilder.java</span>
+for (int i = 0; i &lt; n; i++) {
+    int r = <span class="vi">rank[i]</span>;
+    if (r == 0) { <span class="am">h = 0</span>; continue; }
+    int j = <span class="pk">suffixArray[r - 1]</span>;
+    while (i + h &lt; n &amp;&amp; j + h &lt; n) {
+        comparisons++;
+        if (text.charAt(i+h) != text.charAt(j+h))
+            break;
+        <span class="am">h++</span>;
+    }
+    <span class="gr">lcp[r] = h</span>;
+    if (h &gt; 0) <span class="am">h--</span>;   <span class="mu">// the key fact</span>
+}</pre>
+    <div style="font-size:20px;line-height:1.6">
+      <p style="margin-top:0"><b class="vi">r</b>: where suffix i sits in sorted order</p>
+      <p><b class="pk">j</b>: the suffix right above it</p>
+      <p><b class="am">h</b>: letters already known to match. Start there, not at 0</p>
+      <p><b class="gr">lcp[r]</b>: written out of order (3, 2, 5, 1, 4, 0)</p>
+      <p class="mu">r = 0 has no upper neighbour, so LCP[0] = 0</p>
+    </div>
+  </div>
+  <div class="num">7</div>
+</section>
+
+<!-- 8 -->
+<section class="slide">
+  <div class="kicker">Manual dry run</div>
+  <h2>“banana”, step by step</h2>
+  <table style="margin-top:16px">
+    <tr><th class="c">i</th><th>suffix i</th><th class="c">r</th><th class="c">j</th><th>upper neighbour</th><th class="c">h in</th><th>what happens</th><th class="c">cmp</th><th class="c">write</th></tr>
+    <tr><td class="c">0</td><td class="mono">banana</td><td class="c">3</td><td class="c">1</td><td class="mono">anana</td><td class="c">0</td><td><span class="rd">b ≠ a</span></td><td class="c">1</td><td class="c gr">LCP[3]=0</td></tr>
+    <tr><td class="c">1</td><td class="mono">anana</td><td class="c">2</td><td class="c">3</td><td class="mono">ana</td><td class="c">0</td><td><span class="gr">a n a</span> match, “ana” ends</td><td class="c">3</td><td class="c gr">LCP[2]=3</td></tr>
+    <tr><td class="c">2</td><td class="mono">nana</td><td class="c">5</td><td class="c">4</td><td class="mono">na</td><td class="c am">2</td><td><span class="am">n a free</span>, “na” ends</td><td class="c am">0</td><td class="c gr">LCP[5]=2</td></tr>
+    <tr><td class="c">3</td><td class="mono">ana</td><td class="c">1</td><td class="c">5</td><td class="mono">a</td><td class="c am">1</td><td><span class="am">a free</span>, “a” ends</td><td class="c am">0</td><td class="c gr">LCP[1]=1</td></tr>
+    <tr><td class="c">4</td><td class="mono">na</td><td class="c">4</td><td class="c">0</td><td class="mono">banana</td><td class="c">0</td><td><span class="rd">n ≠ b</span></td><td class="c">1</td><td class="c gr">LCP[4]=0</td></tr>
+    <tr><td class="c">5</td><td class="mono">a</td><td class="c">0</td><td class="c">–</td><td class="mu">none, it is first</td><td class="c">–</td><td>h = 0</td><td class="c">0</td><td class="c gr">LCP[0]=0</td></tr>
+  </table>
+  <p style="margin-top:22px">LCP = <b class="gr">[0, 1, 3, 0, 0, 2]</b> &nbsp;·&nbsp; Kasai <b class="gr">5</b> comparisons vs naive <b class="rd">8</b> &nbsp;·&nbsp; longest repeat <b>“ana”</b></p>
+  <div class="num">8</div>
+</section>
+
+<!-- 9 -->
+<section class="slide" style="padding-top:40px">
+  <div class="kicker">Live demonstration</div>
+  <h2 style="font-size:32px">Type any text and watch Kasai run</h2>
+  <div style="display:flex;gap:28px;margin-top:16px">
+    <img class="shot" src="img/demo-kasai.png" style="height:540px">
+    <div style="font-size:19px;line-height:1.6">
+      <p style="margin-top:0"><b>Six animated stages</b></p>
+      <ol style="font-size:18px;padding-left:22px">
+        <li>Suffixes slide into sorted order</li>
+        <li>Rank links fly from SA</li>
+        <li><b>Kasai live</b>: play, step, scrub</li>
+        <li>Verify any adjacent pair</li>
+        <li>Kasai vs naive race and growth chart</li>
+        <li>Why Kasai</li>
+      </ol>
+      <p class="mu" style="font-size:16px"><span class="am">Amber</span> tiles = letters carried by h, never compared again.</p>
+      <p class="mu" style="font-size:16px">web/index.html: runs offline, also on GitHub Pages</p>
+    </div>
+  </div>
+  <div class="num">9</div>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <div class="kicker">Test report</div>
+  <h2>Normal, boundary and random: all pass</h2>
+  <div class="grid2" style="grid-template-columns:1.25fr 1fr;margin-top:14px;align-items:start">
+    <table style="font-size:17px">
+      <tr><th>input</th><th>type</th><th>LCP</th><th class="c">Kasai / naive</th></tr>
+      <tr><td class="mono">banana</td><td>normal</td><td class="mono">[0,1,3,0,0,2]</td><td class="c">5 / 8</td></tr>
+      <tr><td class="mono">mississippi</td><td>normal</td><td class="mono" style="font-size:14px">[0,1,1,4,0,0,1,0,2,1,3]</td><td class="c">16 / 22</td></tr>
+      <tr><td class="mono">a</td><td class="am">boundary</td><td class="mono">[0]</td><td class="c">0 / 0</td></tr>
+      <tr><td class="mono">aaaaa</td><td class="am">boundary</td><td class="mono">[0,1,2,3,4]</td><td class="c">4 / 10</td></tr>
+      <tr><td class="mono">abcde</td><td class="am">boundary</td><td class="mono">[0,0,0,0,0]</td><td class="c">4 / 4</td></tr>
+      <tr><td class="mono">"" (empty)</td><td class="am">boundary</td><td class="mono">[]</td><td class="c">0 / 0</td></tr>
+    </table>
+    <div class="card" style="font-size:18px;line-height:1.55">
+      <b class="gr" style="font-size:22px">21 / 21 tests pass</b>
+      <ul style="font-size:17px;padding-left:20px;margin-top:8px">
+        <li>Known answers (banana, mississippi, abab)</li>
+        <li>Boundaries: empty, 1 char, all equal, spaces, capitals, symbols</li>
+        <li><b>1,500 random texts</b> vs brute force</li>
+        <li>Verifier catches a corrupted LCP value</li>
+        <li>n = 100,000: ≤ 3n comparisons holds</li>
+      </ul>
+    </div>
+  </div>
+  <p style="margin-top:18px;font-size:18px" class="mu">Pair check: each chosen pair is recounted directly, with no Kasai and no sorting code, and the order is checked with String.compareTo.</p>
+  <div class="num">10</div>
+</section>
+
+<!-- 11 -->
+<section class="slide">
+  <div class="kicker">Complexity</div>
+  <h2>O(n) vs O(n²): measured</h2>
+  <div class="grid2" style="grid-template-columns:1fr 1.05fr;margin-top:14px;align-items:start">
+    <div>
+      <table style="font-size:18px">
+        <tr><th colspan="3">“aaa…a”, character comparisons</th></tr>
+        <tr><th>n</th><th>Kasai</th><th>naive</th></tr>
+        <tr><td>1,000</td><td class="gr">999</td><td class="rd">499,500</td></tr>
+        <tr><td>4,000</td><td class="gr">3,999</td><td class="rd">7,998,000</td></tr>
+        <tr><td>16,000</td><td class="gr">15,999</td><td class="rd">127,992,000</td></tr>
+      </table>
+      <div class="card" style="margin-top:20px;font-size:17px;line-height:1.55">
+        <b>Why ≤ 3n:</b> one mismatch per i (≤ n). h never exceeds n and drops ≤ 1 per step, so it rises ≤ 2n, giving ≤ 2n matches. Total ≤ 3n.
+      </div>
+      <p style="font-size:17px" class="mu">Whole program: O(n log² n) time (the sort), O(n) space.</p>
+    </div>
+    <img class="shot" src="img/demo-race.png" style="width:100%">
+  </div>
+  <div class="num">11</div>
+</section>
+
+<!-- 12 -->
+<section class="slide">
+  <div class="kicker">Justification</div>
+  <h2>Why Kasai?</h2>
+  <table style="margin-top:18px">
+    <tr><th>approach</th><th>time</th><th>verdict</th></tr>
+    <tr><td>Straightforward compare</td><td class="rd">O(n²)</td><td>repeats work. 128 million comparisons at n = 16,000</td></tr>
+    <tr><td><b class="gr">Kasai</b></td><td class="gr"><b>O(n)</b></td><td><b>exact, ~15 lines, uses the SA and rank we already build</b></td></tr>
+    <tr><td>Hashing + binary search</td><td>O(n log n)</td><td>slower, collisions can give wrong answers</td></tr>
+    <tr><td>Suffix tree</td><td>O(n)</td><td>same speed, much more code and ~10–20× memory</td></tr>
+  </table>
+  <div class="card" style="margin-top:30px;font-size:22px;line-height:1.5">
+    Kasai is <b class="gr">exact</b>, <b class="gr">linear</b> and <b class="gr">small</b>, and needs only the arrays the team already asked for.
+  </div>
+  <div class="num">12</div>
+</section>
+
+<!-- 13 -->
+<section class="slide" style="display:flex;flex-direction:column;justify-content:center">
+  <div class="kicker">Summary</div>
+  <h1 style="font-size:46px">Three things to remember</h1>
+  <div class="grid3" style="margin-top:40px">
+    <div class="card"><div class="big cy">1</div><p>SA = sorted suffix starts.<br>rank = its inverse.</p></div>
+    <div class="card"><div class="big am">2</div><p>LCP(next) ≥ LCP(now) − 1,<br>so carry <b class="am">h</b>.</p></div>
+    <div class="card"><div class="big gr">3</div><p>≤ 3n comparisons:<br><b class="gr">O(n)</b> vs O(n²).</p></div>
+  </div>
+  <p class="lead" style="margin-top:44px">Thank you. Questions?</p>
+  <p class="mu" style="font-size:17px">Fauzan Baig · 150096724092 · github.com/ForgefriendT/suffix-similarity-kasai</p>
+  <div class="num">13</div>
+</section>
+
+</body>
+</html>

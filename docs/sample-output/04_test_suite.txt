@@ -1,0 +1,26 @@
+Running Kasai LCP test suite...
+
+  PASS  "banana": SA = [5, 3, 1, 0, 4, 2], LCP = [0, 1, 3, 0, 0, 2]
+  PASS  "mississippi": SA = [10, 7, 4, 1, 0, 9, 8, 6, 3, 5, 2], LCP = [0, 1, 1, 4, 0, 0, 1, 0, 2, 1, 3]
+  PASS  "abab": SA = [2, 0, 3, 1], LCP = [0, 2, 0, 1]
+  PASS  banana rank array
+  PASS  mississippi longest repeated substring is "issi"
+  PASS  "": SA = [], LCP = []
+  PASS  "a": SA = [0], LCP = [0]
+  PASS  "aaaaa": SA = [4, 3, 2, 1, 0], LCP = [0, 1, 2, 3, 4]
+  PASS  "abcde": SA = [0, 1, 2, 3, 4], LCP = [0, 0, 0, 0, 0]
+  PASS  "edcba": SA = [4, 3, 2, 1, 0], LCP = [0, 0, 0, 0, 0]
+  PASS  text with spaces: "to be or not to be"
+  PASS  capitals sort before small letters: "BanANA"
+  PASS  digits and symbols: "a1!a1!a"
+  PASS  empty text: no pairs to verify
+  PASS  single char: no pairs to verify
+  PASS  1500 random texts: SA, rank and LCP all match brute force
+  PASS  verifier: every correct pair of "mississippi" passes
+  PASS  verifier: a deliberately wrong LCP[3] is reported as FAIL
+  PASS  n = 100,000 ("aaaaaa..."): Kasai used 99999 comparisons <= 3n
+  PASS  n = 100,000 ("gagaat..."): Kasai used 199988 comparisons <= 3n
+  PASS  n = 100,000 ("ababab..."): Kasai used 99999 comparisons <= 3n
+
+Passed: 21   Failed: 0
+ALL TESTS PASSED

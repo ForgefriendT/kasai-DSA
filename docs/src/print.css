@@ -1,0 +1,46 @@
+/* Shared print style for the report and the learning guide (A4). */
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "DejaVu Sans", "Segoe UI", Arial, sans-serif; font-size: 10.2pt; line-height: 1.5; color: #1d2433; margin: 0; }
+h1 { font-size: 22pt; margin: 0 0 4px; color: #0f1a33; }
+h2 { font-size: 14.5pt; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #12b5cb; color: #0f1a33; page-break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 14px 0 6px; color: #0b6d7a; page-break-after: avoid; }
+p { margin: 5px 0 7px; }
+code, pre, .mono { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 8.9pt; }
+code { background: #eef3f8; padding: 0 3px; border-radius: 3px; }
+pre { background: #f5f8fb; border: 1px solid #dbe3ec; border-left: 4px solid #12b5cb; padding: 8px 10px; border-radius: 4px; white-space: pre; overflow: hidden; line-height: 1.38; page-break-inside: avoid; margin: 6px 0 10px; }
+pre.console { background: #0f1724; color: #d6e2f0; border-left-color: #22c55e; }
+pre.pseudo { border-left-color: #8b5cf6; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0 10px; page-break-inside: avoid; font-size: 9.3pt; }
+th, td { border: 1px solid #d3dce6; padding: 3px 6px; text-align: left; vertical-align: top; }
+th { background: #e8f1f8; color: #0f1a33; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.c { text-align: center; }
+.cover { height: 255mm; display: flex; flex-direction: column; justify-content: space-between; page-break-after: always; }
+.cover .band { background: linear-gradient(135deg, #0f1a33, #123b5c 60%, #0b6d7a); color: #fff; padding: 34px 30px; border-radius: 10px; }
+.cover .band h1 { color: #fff; font-size: 27pt; }
+.cover .band .sub { color: #9fe8f2; font-size: 12.5pt; margin-top: 6px; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 8.5pt; font-weight: bold; }
+.box { border: 1px solid #d3dce6; border-radius: 6px; padding: 8px 12px; margin: 8px 0; page-break-inside: avoid; }
+.box.key { background: #effcf4; border-color: #9fdcb5; }
+.box.note { background: #fff8e8; border-color: #f0d28a; }
+.box.info { background: #eefaff; border-color: #a6dbe8; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.small { font-size: 8.7pt; color: #4a5568; }
+.pb { page-break-before: always; }
+.nobreak { page-break-inside: avoid; }
+figure { margin: 8px 0 12px; text-align: center; page-break-inside: avoid; }
+figcaption { font-size: 8.6pt; color: #4a5568; margin-top: 3px; }
+.sa { color: #0891b2; font-weight: bold; }   /* suffix array / i   */
+.rk { color: #7c3aed; font-weight: bold; }   /* rank               */
+.lc { color: #15803d; font-weight: bold; }   /* LCP                */
+.hh { color: #b45309; font-weight: bold; }   /* carried h          */
+.jj { color: #db2777; font-weight: bold; }   /* j                  */
+.bad { color: #dc2626; font-weight: bold; }
+.share { background: #c8f2d6; }
+.free { background: #fde7b0; }
+.toc { columns: 2; font-size: 9.8pt; }
+.toc div { margin: 1px 0; }
+ul, ol { margin: 4px 0 8px; padding-left: 20px; }
+li { margin: 2px 0; }

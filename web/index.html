@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Suffix Similarity Lab · Kasai LCP live</title>
+  <meta name="description" content="Live, animated demonstration of suffix arrays, rank arrays and Kasai's O(n) LCP algorithm.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ============================================================== HERO + INPUT -->
+<header class="hero" id="top">
+  <canvas id="glyph-field" aria-hidden="true"></canvas>
+  <div class="hero-inner">
+    <p class="eyebrow">DSA-III · Case Study 89 · CO3 · Kasai LCP</p>
+    <h1>Suffix Similarity <span class="shimmer">Lab</span></h1>
+    <p class="lede">Type a text. Watch it become a <b class="c-sa">suffix array</b>, a <b class="c-rank">rank array</b>
+      and an <b class="c-lcp">LCP array</b>, built step by step by Kasai's algorithm.</p>
+
+    <form id="text-form" class="text-form" autocomplete="off">
+      <input id="text-input" type="text" maxlength="24" spellcheck="false" aria-label="Text to analyse" value="banana">
+      <button type="submit" class="btn btn-primary">Analyse <span aria-hidden="true">▸</span></button>
+    </form>
+    <div class="presets" id="presets" aria-label="Example texts">
+      <span class="presets-label">Try:</span>
+      <button type="button" data-text="banana">banana</button>
+      <button type="button" data-text="mississippi">mississippi</button>
+      <button type="button" data-text="abracadabra">abracadabra</button>
+      <button type="button" data-text="aaaaaaaa" title="Boundary: all equal">aaaaaaaa</button>
+      <button type="button" data-text="abcdefg" title="Boundary: all different">abcdefg</button>
+      <button type="button" data-text="a" title="Boundary: one character">a</button>
+    </div>
+    <p class="input-note" id="input-note">Up to 24 characters. Spaces, capitals and symbols are allowed and sort by character code.</p>
+
+    <div class="result-ribbon" id="result-ribbon" aria-live="polite"></div>
+  </div>
+  <a class="scroll-cue" href="#stage-suffixes" aria-label="Scroll to the demo">↓</a>
+</header>
+
+<nav class="stage-nav" aria-label="Sections">
+  <a href="#stage-suffixes"><span>1</span>Suffixes</a>
+  <a href="#stage-rank"><span>2</span>Rank</a>
+  <a href="#stage-kasai"><span>3</span>Kasai live</a>
+  <a href="#stage-verify"><span>4</span>Verify</a>
+  <a href="#stage-race"><span>5</span>Kasai vs Naive</a>
+  <a href="#stage-why"><span>6</span>Why Kasai</a>
+</nav>
+
+<main>
+
+<!-- ============================================================== 1. SUFFIXES -> SUFFIX ARRAY -->
+<section class="stage reveal" id="stage-suffixes">
+  <header class="stage-head">
+    <span class="stage-num">01</span>
+    <div>
+      <h2>Every suffix, then sorted</h2>
+      <p>A <b>suffix</b> is the text from some position to the end. Sort all of them like words in a dictionary:
+        their start positions, in that order, are the <b class="c-sa">suffix array</b>.</p>
+    </div>
+  </header>
+  <div class="text-strip" id="suffix-text-strip"></div>
+  <div class="toolbar">
+    <button class="btn" id="sort-toggle">Sort suffixes</button>
+    <span class="hint" id="sort-hint">Rows are in text order (by start position).</span>
+  </div>
+  <div class="suffix-board">
+    <div class="suffix-legend"><span>start i</span><span>suffix</span><span class="c-sa">sorted r</span><span class="c-lcp">LCP[r]</span></div>
+    <div class="suffix-list" id="suffix-list"></div>
+  </div>
+  <p class="foot-note">When sorted, the glowing part of each row is what it shares with the row above. Its length is <b class="c-lcp">LCP[r]</b>.</p>
+</section>
+
+<!-- ============================================================== 2. RANK ARRAY -->
+<section class="stage reveal" id="stage-rank">
+  <header class="stage-head">
+    <span class="stage-num">02</span>
+    <div>
+      <h2>The rank array is the suffix array turned inside out</h2>
+      <p><b class="c-sa">SA[r]</b> answers “which suffix is r-th?”. <b class="c-rank">rank[i]</b> answers
+        “where is the suffix starting at i?”. Rule: <code>rank[SA[r]] = r</code>. Hover any cell to see its partner.</p>
+    </div>
+  </header>
+  <div class="toolbar">
+    <button class="btn" id="build-rank">Build rank array</button>
+    <span class="hint">Each SA entry flies to the rank cell it points at.</span>
+  </div>
+  <div class="rank-board" id="rank-board">
+    <svg class="rank-links" id="rank-links" aria-hidden="true"></svg>
+    <div class="array-row">
+      <div class="row-label"><b class="c-sa">SA[r]</b><small>index = sorted position r</small></div>
+      <div class="cells" id="sa-cells"></div>
+    </div>
+    <div class="array-row">
+      <div class="row-label"><b class="c-rank">rank[i]</b><small>index = text position i</small></div>
+      <div class="cells" id="rank-cells"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================== 3. KASAI LIVE -->
+<section class="stage reveal" id="stage-kasai">
+  <header class="stage-head">
+    <span class="stage-num">03</span>
+    <div>
+      <h2>Kasai's algorithm, live</h2>
+      <p>Visit suffixes in <b>text order</b> i = 0, 1, 2, … Compare each with the suffix just above it in sorted order.
+        The trick: the <b class="c-carry">h</b> matched characters carry over, minus one, so they are never compared again.</p>
+    </div>
+  </header>
+
+  <div class="player" id="kasai-player">
+    <button class="btn icon" id="k-reset" title="Reset (R)">⟲</button>
+    <button class="btn icon" id="k-prev" title="Step back (←)">◀</button>
+    <button class="btn btn-primary icon wide" id="k-play" title="Play / pause (Space)">▶ Play</button>
+    <button class="btn icon" id="k-next" title="Step forward (→)">▶|</button>
+    <input type="range" id="k-scrubber" min="0" value="0" aria-label="Timeline">
+    <label class="speed">speed <input type="range" id="k-speed" min="1" max="5" value="3"></label>
+  </div>
+
+  <div class="kasai-grid">
+    <div class="panel">
+      <h3>Text: <span class="tag c-i">i</span> current, <span class="tag c-j">j</span> neighbour above</h3>
+      <div class="text-strip small" id="kasai-text-strip"></div>
+      <h3>Comparing the two suffixes</h3>
+      <div class="compare-rows" id="compare-rows"></div>
+      <div class="step-message" id="step-message" aria-live="polite"></div>
+    </div>
+    <div class="panel side">
+      <div class="h-meter">
+        <span class="h-label">h</span>
+        <span class="h-value" id="h-value">0</span>
+        <span class="h-caption">known matching characters</span>
+      </div>
+      <h3>Sorted suffixes</h3>
+      <div class="mini-sorted" id="mini-sorted"></div>
+      <div class="work-meter">
+        <div class="work-row"><span>Kasai comparisons</span><b id="k-comparisons">0</b></div>
+        <div class="bound-track"><div class="bound-fill" id="bound-fill"></div></div>
+        <small id="bound-caption">limit 3n</small>
+      </div>
+    </div>
+  </div>
+
+  <h3 class="lcp-title"><span class="c-lcp">LCP array</span> filling up (index = sorted position r)</h3>
+  <div class="cells lcp-cells" id="lcp-cells"></div>
+
+  <details class="state-table-wrap" open>
+    <summary>State table (the dry run, filled in as the algorithm runs)</summary>
+    <div class="table-scroll">
+      <table class="state-table">
+        <thead><tr><th>i</th><th>r = rank[i]</th><th>j = SA[r−1]</th><th>h in</th><th>comparisons</th><th>LCP[r] = h out</th><th>next h</th></tr></thead>
+        <tbody id="state-rows"></tbody>
+      </table>
+    </div>
+  </details>
+</section>
+
+<!-- ============================================================== 4. VERIFY PAIRS -->
+<section class="stage reveal" id="stage-verify">
+  <header class="stage-head">
+    <span class="stage-num">04</span>
+    <div>
+      <h2>Verify adjacent pairs, independently</h2>
+      <p>Pick a pair of neighbours in sorted order. They are compared directly, character by character, without using any array,
+        and the count must equal <b class="c-lcp">LCP[r]</b>. The pair must also really be in dictionary order.</p>
+    </div>
+  </header>
+  <div class="toolbar">
+    <div class="pair-chips" id="pair-chips"></div>
+    <button class="btn" id="verify-all">Verify all pairs</button>
+  </div>
+  <div class="verify-panel" id="verify-panel"><p class="hint">Choose a pair above.</p></div>
+</section>
+
+<!-- ============================================================== 5. RACE -->
+<section class="stage reveal" id="stage-race">
+  <header class="stage-head">
+    <span class="stage-num">05</span>
+    <div>
+      <h2>Kasai vs the straightforward way</h2>
+      <p>The naive method compares every adjacent pair from character 0. Kasai reuses what it already knows.
+        Same answer, very different amount of work.</p>
+    </div>
+  </header>
+  <div class="race-now">
+    <h3>On your text <span class="muted" id="race-text"></span></h3>
+    <div class="race-bar"><span class="who c-kasai">Kasai</span><div class="track"><div class="fill kasai" id="race-kasai"></div></div><b id="race-kasai-n">0</b></div>
+    <div class="race-bar"><span class="who c-naive">Naive</span><div class="track"><div class="fill naive" id="race-naive"></div></div><b id="race-naive-n">0</b></div>
+  </div>
+  <div class="growth">
+    <div class="toolbar">
+      <span class="hint">Character comparisons as the text grows:</span>
+      <div class="seg" id="growth-pattern">
+        <button data-pattern="aaaa" class="on">“aaaa…a” (worst case)</button>
+        <button data-pattern="abab">“abab…”</button>
+        <button data-pattern="random">random a/c/g/t</button>
+      </div>
+    </div>
+    <canvas id="growth-chart" height="320" aria-label="Line chart of comparisons against text length"></canvas>
+    <p class="growth-readout" id="growth-readout"></p>
+  </div>
+</section>
+
+<!-- ============================================================== 6. WHY KASAI -->
+<section class="stage reveal" id="stage-why">
+  <header class="stage-head">
+    <span class="stage-num">06</span>
+    <div>
+      <h2>Why Kasai, and what it costs</h2>
+      <p>The justification in one screen.</p>
+    </div>
+  </header>
+  <div class="why-grid">
+    <article class="why-card"><h3>Suffix array</h3><p class="big">O(n log² n)</p><p>Prefix doubling: sort by 1, 2, 4, … characters. Each comparison is two numbers, O(1).</p></article>
+    <article class="why-card"><h3>Rank array</h3><p class="big">O(n)</p><p>One pass: <code>rank[SA[r]] = r</code>.</p></article>
+    <article class="why-card glow"><h3>Kasai LCP</h3><p class="big">O(n)</p><p>h rises at most 2n times in total and falls at most n times, so there are ≤ 3n comparisons.</p></article>
+    <article class="why-card bad"><h3>Naive LCP</h3><p class="big">O(n²)</p><p>Restarts at 0 for every pair. “aaa…a” needs n(n−1)/2 comparisons.</p></article>
+  </div>
+  <div class="why-points">
+    <div><b>Correct</b><span>Uses LCP(i+1) ≥ LCP(i) − 1, so skipping the carried characters never skips a real difference.</span></div>
+    <div><b>Fast</b><span>Linear time after the suffix array, the fastest possible since every one of the n LCP values must be written.</span></div>
+    <div><b>Small</b><span>Extra memory is just the rank array and the LCP array: O(n) integers.</span></div>
+    <div><b>Simple</b><span>About 15 lines of code. No trees, no recursion, no special data structures.</span></div>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-footer">
+  <p>Fauzan Baig · Roll No. 150096724092 · B.Tech CSE Semester V · Cohort: Elon Musk · Data Structures and Algorithms III</p>
+  <p class="muted">Same algorithms as the Java program in this repository; <code>tools/check-web-matches-java.js</code> checks that both give identical results.</p>
+</footer>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="js/algorithms.js"></script>
+<script src="js/kasai-timeline.js"></script>
+<script src="js/effects.js"></script>
+<script src="js/ui-helpers.js"></script>
+<script src="js/stage-suffixes.js"></script>
+<script src="js/stage-rank.js"></script>
+<script src="js/stage-kasai.js"></script>
+<script src="js/stage-verify.js"></script>
+<script src="js/stage-race.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

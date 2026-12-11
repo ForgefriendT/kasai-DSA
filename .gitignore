@@ -1,0 +1,5 @@
+out/
+*.class
+sources.txt
+node_modules/
+.DS_Store

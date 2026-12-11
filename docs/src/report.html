@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Case Study 89: Suffix Similarity Report (Kasai LCP)</title>
+<link rel="stylesheet" href="print.css">
+</head>
+<body>
+
+<!-- ============================== COVER ============================== -->
+<section class="cover">
+  <div>
+    <div class="band">
+      <div style="font-size:10pt;letter-spacing:2px;color:#9fe8f2">DATA STRUCTURES AND ALGORITHMS III · CASE STUDY 89 · CO3</div>
+      <h1 style="margin-top:12px">Suffix Similarity Report</h1>
+      <div class="sub">Suffix array, rank array and LCP array using Kasai's algorithm, in Java</div>
+    </div>
+
+    <div class="box info" style="margin-top:22px">
+      <b>Problem statement.</b> A text analytics team needs the common-prefix lengths of consecutive suffixes
+      in sorted order. Develop a Java program using Kasai LCP to solve the modeled problem. Justify the choice of algorithm.
+    </div>
+
+    <table style="margin-top:14px">
+      <tr><th style="width:34%">Objective (from the case study)</th><th>How this project meets it</th><th style="width:17%">Section</th></tr>
+      <tr><td>Accept one text string</td><td>Interactive menu, <code>--text</code> flag or plain argument; spaces allowed; empty text handled</td><td>2, 6</td></tr>
+      <tr><td>Build suffix array and inverse rank</td><td><code>SuffixArrayBuilder</code> (prefix doubling), <code>RankArrayBuilder</code></td><td>3.1, 3.2</td></tr>
+      <tr><td>Compute LCP using Kasai</td><td><code>KasaiLcpBuilder</code>, which records a state table of every step</td><td>3.3, 4, 5</td></tr>
+      <tr><td>Verify selected adjacent suffix pairs</td><td><code>AdjacentPairVerifier</code> recounts each chosen pair directly, without the arrays</td><td>3.5, 6</td></tr>
+    </table>
+
+    <table>
+      <tr><th style="width:34%">Deliverable</th><th>Where</th></tr>
+      <tr><td>1. Java source code</td><td><code>src/kasai/…</code> (10 files), tests in <code>test/kasai/KasaiTestSuite.java</code>; Section 10</td></tr>
+      <tr><td>2. Algorithm design</td><td>Pseudocode §3, flowchart and state diagram §4</td></tr>
+      <tr><td>3. Test report</td><td>Manual dry run §5, 6 input/output examples (4 boundary) and 21 automated tests §6</td></tr>
+      <tr><td>4. Analysis</td><td>Justification §7, complexity and benchmark §8, assumptions §9, SA/rank/LCP output §5–6</td></tr>
+    </table>
+  </div>
+
+  <table style="font-size:10pt">
+    <tr><th style="width:25%">Student</th><td>Fauzan Baig</td><th style="width:18%">Roll No.</th><td>150096724092</td></tr>
+    <tr><th>Programme</th><td>B.Tech CSE 2024–28</td><th>Semester</th><td>V</td></tr>
+    <tr><th>Cohort</th><td>Elon Musk</td><th>Language</th><td>Java 8+ (no libraries)</td></tr>
+  </table>
+</section>
+
+<!-- ============================== CONTENTS ============================== -->
+<h2 style="margin-top:0">Contents</h2>
+<div class="toc">
+  <div>1. The problem, modeled</div>
+  <div>2. Key terms (from zero)</div>
+  <div>3. Algorithm design: pseudocode</div>
+  <div>4. Diagrams: pipeline, flowchart, states</div>
+  <div>5. Manual dry run: "banana"</div>
+  <div>6. Test report</div>
+  <div>7. Why Kasai: justification</div>
+  <div>8. Complexity and measurements</div>
+  <div>9. Assumptions</div>
+  <div>10. Source code map and how to run</div>
+  <div>11. Conclusion</div>
+</div>
+
+<!-- ============================== 1 ============================== -->
+<h2>1. The problem, modeled</h2>
+<p>The analytics team wants to know how similar the suffixes of a text are once sorted. Two suffixes
+that sit next to each other in sorted order and share a long beginning show a <b>repeated piece of text</b>.
+The largest such shared beginning is the longest repeated substring. The model is:</p>
+
+<div class="box key">
+  <b>Input:</b> one string <code>T</code> of length <code>n</code> (indices 0 … n−1).<br>
+  <b>Output:</b> three integer arrays of length <code>n</code>:
+  <ul style="margin:4px 0 0">
+    <li><span class="sa">SA[r]</span>: the start position of the suffix that is <b>r-th</b> in sorted (dictionary) order.</li>
+    <li><span class="rk">rank[i]</span>: the sorted position of the suffix starting at <b>i</b>, the inverse of SA: <code>rank[SA[r]] = r</code>.</li>
+    <li><span class="lc">LCP[r]</span>: the length of the longest common prefix of suffixes <code>SA[r−1]</code> and <code>SA[r]</code>, with <code>LCP[0] = 0</code>.</li>
+  </ul>
+  <b>Plus:</b> a check, done independently of the arrays, of any adjacent pairs the user selects.
+</div>
+
+<p>Example, <code>T = "banana"</code>:</p>
+<table style="width:72%">
+  <tr><th class="c">r</th><th class="c">SA[r]</th><th>suffix (shared part highlighted)</th><th class="c">LCP[r]</th></tr>
+  <tr><td class="c">0</td><td class="c">5</td><td class="mono">a</td><td class="c">0</td></tr>
+  <tr><td class="c">1</td><td class="c">3</td><td class="mono"><span class="share">a</span>na</td><td class="c">1</td></tr>
+  <tr><td class="c">2</td><td class="c">1</td><td class="mono"><span class="share">ana</span>na</td><td class="c">3</td></tr>
+  <tr><td class="c">3</td><td class="c">0</td><td class="mono">banana</td><td class="c">0</td></tr>
+  <tr><td class="c">4</td><td class="c">4</td><td class="mono">na</td><td class="c">0</td></tr>
+  <tr><td class="c">5</td><td class="c">2</td><td class="mono"><span class="share">na</span>na</td><td class="c">2</td></tr>
+</table>
+<p>SA = [5, 3, 1, 0, 4, 2], rank = [3, 2, 5, 1, 4, 0], LCP = [0, 1, 3, 0, 0, 2].
+The largest LCP is 3, at r = 2, so <b>"ana"</b> is the longest repeated substring.</p>
+
+<!-- ============================== 2 ============================== -->
+<h2>2. Key terms (from zero)</h2>
+<table>
+  <tr><th style="width:22%">Term</th><th>Meaning</th><th style="width:26%">Example on "banana"</th></tr>
+  <tr><td>Suffix</td><td>The part of the text from some position to the end. A text of length n has n suffixes.</td><td>suffix 3 = "ana"</td></tr>
+  <tr><td>Prefix</td><td>A beginning part of a string.</td><td>"an" is a prefix of "ana"</td></tr>
+  <tr><td>Lexicographic order</td><td>Dictionary order: compare character by character. A string that runs out first is smaller.</td><td>"a" &lt; "ana" &lt; "anana"</td></tr>
+  <tr><td>Suffix array (SA)</td><td>Start positions of all suffixes, listed in sorted order. "Who is r-th?"</td><td>[5, 3, 1, 0, 4, 2]</td></tr>
+  <tr><td>Rank array</td><td>Inverse of SA. "Where in sorted order is the suffix starting at i?"</td><td>[3, 2, 5, 1, 4, 0]</td></tr>
+  <tr><td>LCP</td><td>Longest Common Prefix: how many characters two strings share at the start.</td><td>LCP("ana", "anana") = 3</td></tr>
+  <tr><td>LCP array</td><td>LCP of every pair of suffixes that are neighbours in sorted order.</td><td>[0, 1, 3, 0, 0, 2]</td></tr>
+  <tr><td>Kasai's algorithm</td><td>Kasai, Lee, Arimura, Arikawa and Park (2001). Builds the LCP array in O(n) by visiting suffixes in text order and reusing the previous answer.</td><td>5 comparisons instead of 8</td></tr>
+  <tr><td><span class="hh">h</span> (carried length)</td><td>The number of characters Kasai already knows match when it starts a step.</td><td>h = 2 at i = 2</td></tr>
+  <tr><td>Big-O</td><td>How work grows with n. O(n): doubling n doubles the work. O(n²): doubling n quadruples it.</td><td></td></tr>
+</table>
+
+<!-- ============================== 3 ============================== -->
+<h2 class="pb">3. Algorithm design: pseudocode</h2>
+<p>The program is a pipeline of four independent steps. Each step is one Java class whose name says what it builds.</p>
+
+<h3>3.1 Suffix array by prefix doubling: <code>SuffixArrayBuilder</code></h3>
+<p>Comparing whole suffixes directly costs up to O(n) per comparison. Prefix doubling instead sorts by the first
+1, 2, 4, 8, … characters. After round k, each suffix's rank describes its first 2k characters, so
+the next round compares a <b>pair of ranks</b> (rank[i], rank[i+k]) in O(1).</p>
+<pre class="pseudo">BUILD-SUFFIX-ARRAY(T)                          // n = |T|
+    if n = 0: return []
+    for i in 0..n-1:  sa[i] = i;  rank[i] = code(T[i])      // round 0: first character
+    k = 1
+    loop:
+        key(i) = ( rank[i],  rank[i+k] if i+k &lt; n else -1 )  // -1: suffix ended, sorts first
+        sort sa by key                                      // O(n log n)
+        newRank[sa[0]] = 0
+        for r in 1..n-1:
+            newRank[sa[r]] = newRank[sa[r-1]] + (key(sa[r]) ≠ key(sa[r-1]) ? 1 : 0)
+        rank = newRank
+        if rank[sa[n-1]] = n-1 or k ≥ n: break              // all distinct, so the order is final
+        k = 2k
+    return sa</pre>
+
+<table style="width:100%">
+  <tr><th>Round</th><th>Key for i = 0 … 5 ("b a n a n a")</th><th>Sorted order</th><th>New ranks (i = 0 … 5)</th></tr>
+  <tr><td>start</td><td>character codes 98, 97, 110, 97, 110, 97</td><td>by 1 character</td><td>98 97 110 97 110 97</td></tr>
+  <tr><td>k = 1</td><td>(98,97) (97,110) (110,97) (97,110) (110,97) (97,−1)</td><td>5, 1, 3, 0, 2, 4</td><td>2 1 3 1 3 0 (ties remain)</td></tr>
+  <tr><td>k = 2</td><td>(2,3) (1,1) (3,3) (1,0) (3,−1) (0,−1)</td><td><b>5, 3, 1, 0, 4, 2</b></td><td><b>3 2 5 1 4 0</b>, all distinct, stop</td></tr>
+</table>
+<p class="small">The last ranks are already the rank array. The program still builds rank separately (§3.2) so that each class does one job.</p>
+
+<h3>3.2 Rank (inverse suffix array): <code>RankArrayBuilder</code></h3>
+<pre class="pseudo">BUILD-RANK(sa)
+    for r in 0..n-1:  rank[sa[r]] = r          // "the suffix at position sa[r] is r-th"
+    return rank</pre>
+
+<h3>3.3 Kasai LCP: <code>KasaiLcpBuilder</code> (the core of the case study)</h3>
+<pre class="pseudo">KASAI-LCP(T, sa, rank)
+    h = 0                                       // characters already known to match
+    for i in 0..n-1:                            // visit suffixes in TEXT order, not sorted order
+        r = rank[i]
+        if r = 0:                               // first in sorted order: no neighbour above
+            h = 0;  continue
+        j = sa[r-1]                             // suffix just above suffix i in sorted order
+        while i+h &lt; n and j+h &lt; n and T[i+h] = T[j+h]:
+            h = h + 1                           // extend the match, starting from h, not from 0
+        lcp[r] = h
+        if h &gt; 0:  h = h - 1                    // KEY FACT: next suffix keeps at least h-1
+    return lcp</pre>
+
+<div class="box key nobreak">
+  <b>Why it is allowed to start at h − 1 (key fact).</b> Suppose suffix <code>i</code> shares <code>h ≥ 1</code> characters with
+  its upper neighbour <code>j</code>, so both start with the same character c. Remove c from both: suffix <code>i+1</code> and suffix
+  <code>j+1</code> share <code>h−1</code> characters, and <code>j+1</code> still sorts before <code>i+1</code>, because removing the same first
+  character keeps the order. In sorted order, the suffix directly above <code>i+1</code> lies between <code>j+1</code> and
+  <code>i+1</code>, so it shares <b>at least</b> <code>h−1</code> characters with <code>i+1</code>. Those characters never need comparing again.
+  <br><br><b>Example:</b> <code>LCP("anana", "ana") = 3</code>. Removing the first 'a' gives "nana" and "na",
+  so the next step starts already knowing 3 − 1 = 2 characters match.
+</div>
+
+<h3>3.4 Straightforward LCP, for comparison: <code>NaiveLcpBuilder</code></h3>
+<pre class="pseudo">NAIVE-LCP(T, sa)
+    for r in 1..n-1:
+        h = 0                                   // always starts again from zero
+        while sa[r]+h &lt; n and sa[r-1]+h &lt; n and T[sa[r]+h] = T[sa[r-1]+h]:
+            h = h + 1
+        lcp[r] = h
+    return lcp                                  // O(n²) on "aaaa…a": 1+2+…+(n-1) matches</pre>
+
+<h3>3.5 Verification of selected pairs: <code>AdjacentPairVerifier</code></h3>
+<pre class="pseudo">VERIFY-PAIR(T, sa, lcp, r)                      // checks sorted neighbours r-1 and r
+    upper = T[sa[r-1] ..],  lower = T[sa[r] ..]
+    direct = count matching characters of upper and lower from the start   // independent recount
+    orderOk = (upper &lt; lower)                   // String.compareTo, not our sort
+    return PASS if direct = lcp[r] and orderOk, else FAIL
+
+DEFAULT SELECTION = { first pair r=1, middle r=n/2, last r=n-1, the pair with the largest LCP }</pre>
+<p>The verifier uses neither Kasai nor the sorting code, only plain string operations. A mistake in either
+would therefore show up as FAIL. Test D in §6 corrupts <code>LCP[3]</code> on purpose to prove this.</p>
+
+<!-- ============================== 4 ============================== -->
+<h2>4. Diagrams: pipeline, flowchart and state representation</h2>
+
+<h3>4.1 Data pipeline</h3>
+<figure>
+<svg width="680" height="128" viewBox="0 0 680 128" xmlns="http://www.w3.org/2000/svg" font-family="DejaVu Sans, Arial" font-size="11">
+  <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#475569"/></marker></defs>
+  <g>
+    <rect x="4" y="30" width="86" height="50" rx="8" fill="#f1f5f9" stroke="#64748b"/>
+    <text x="47" y="52" text-anchor="middle" font-weight="bold">Text T</text>
+    <text x="47" y="68" text-anchor="middle" font-size="9.5">"banana"</text>
+
+    <rect x="118" y="22" width="122" height="66" rx="8" fill="#e0f7fb" stroke="#0891b2"/>
+    <text x="179" y="42" text-anchor="middle" font-weight="bold" fill="#0e7490">SuffixArray</text>
+    <text x="179" y="57" text-anchor="middle" font-size="9.5">prefix doubling</text>
+    <text x="179" y="74" text-anchor="middle" font-size="9.5" class="mono">SA=[5,3,1,0,4,2]</text>
+
+    <rect x="268" y="22" width="112" height="66" rx="8" fill="#f1eafe" stroke="#7c3aed"/>
+    <text x="324" y="42" text-anchor="middle" font-weight="bold" fill="#6d28d9">RankArray</text>
+    <text x="324" y="57" text-anchor="middle" font-size="9.5">rank[SA[r]] = r</text>
+    <text x="324" y="74" text-anchor="middle" font-size="9.5">[3,2,5,1,4,0]</text>
+
+    <rect x="408" y="22" width="118" height="66" rx="8" fill="#e8f8ee" stroke="#16a34a"/>
+    <text x="467" y="42" text-anchor="middle" font-weight="bold" fill="#15803d">KasaiLcp</text>
+    <text x="467" y="57" text-anchor="middle" font-size="9.5">O(n), carries h</text>
+    <text x="467" y="74" text-anchor="middle" font-size="9.5">[0,1,3,0,0,2]</text>
+
+    <rect x="554" y="22" width="120" height="66" rx="8" fill="#fff4e0" stroke="#d97706"/>
+    <text x="614" y="42" text-anchor="middle" font-weight="bold" fill="#b45309">Verifier</text>
+    <text x="614" y="57" text-anchor="middle" font-size="9.5">direct recount</text>
+    <text x="614" y="74" text-anchor="middle" font-size="9.5">4 / 4 PASS</text>
+
+    <line x1="90" y1="55" x2="114" y2="55" stroke="#475569" stroke-width="1.6" marker-end="url(#ar)"/>
+    <line x1="240" y1="55" x2="264" y2="55" stroke="#475569" stroke-width="1.6" marker-end="url(#ar)"/>
+    <line x1="380" y1="55" x2="404" y2="55" stroke="#475569" stroke-width="1.6" marker-end="url(#ar)"/>
+    <line x1="526" y1="55" x2="550" y2="55" stroke="#475569" stroke-width="1.6" marker-end="url(#ar)"/>
+
+    <rect x="400" y="100" width="134" height="24" rx="6" fill="#fdecec" stroke="#dc2626" stroke-dasharray="4 3"/>
+    <text x="467" y="116" text-anchor="middle" font-size="9.5" fill="#b91c1c">NaiveLcp O(n²) (compare)</text>
+    <line x1="467" y1="88" x2="467" y2="98" stroke="#dc2626" stroke-dasharray="3 2"/>
+    <text x="340" y="12" text-anchor="middle" font-size="9.5" fill="#475569">SuffixAnalysis.of(text) runs the whole chain → ConsoleReport prints it</text>
+  </g>
+</svg>
+<figcaption>Figure 1. Each box is one Java class in <code>src/kasai/core</code> or <code>src/kasai/verify</code>.</figcaption>
+</figure>
+
+<div class="two">
+<div>
+<h3>4.2 Flowchart of Kasai</h3>
+<figure>
+<svg width="330" height="462" viewBox="0 0 330 462" xmlns="http://www.w3.org/2000/svg" font-family="DejaVu Sans, Arial" font-size="10.5">
+  <defs><marker id="a2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#475569"/></marker></defs>
+  <g stroke="#475569" stroke-width="1.4" fill="none">
+    <line x1="140" y1="32" x2="140" y2="48" marker-end="url(#a2)"/>
+    <line x1="140" y1="74" x2="140" y2="90" marker-end="url(#a2)"/>
+    <line x1="206" y1="110" x2="236" y2="110" marker-end="url(#a2)"/>
+    <line x1="140" y1="128" x2="140" y2="146" marker-end="url(#a2)"/>
+    <line x1="200" y1="166" x2="228" y2="166" marker-end="url(#a2)"/>
+    <path d="M294,166 H316 V436 H214" marker-end="url(#a2)"/>
+    <line x1="140" y1="184" x2="140" y2="200" marker-end="url(#a2)"/>
+    <line x1="140" y1="228" x2="140" y2="246" marker-end="url(#a2)"/>
+    <line x1="214" y1="272" x2="234" y2="272" marker-end="url(#a2)"/>
+    <path d="M266,260 V238 H148" marker-end="url(#a2)"/>
+    <line x1="140" y1="296" x2="140" y2="312" marker-end="url(#a2)"/>
+    <line x1="140" y1="338" x2="140" y2="352" marker-end="url(#a2)"/>
+    <line x1="140" y1="380" x2="140" y2="422" marker-end="url(#a2)"/>
+    <path d="M68,436 H30 V110 H72" marker-end="url(#a2)"/>
+  </g>
+  <rect x="90" y="6" width="100" height="26" rx="13" fill="#f1f5f9" stroke="#64748b"/><text x="140" y="23" text-anchor="middle">start: h = 0</text>
+  <rect x="80" y="50" width="120" height="24" rx="4" fill="#e0f7fb" stroke="#0891b2"/><text x="140" y="66" text-anchor="middle">i = 0</text>
+  <polygon points="140,92 206,110 140,128 74,110" fill="#fff" stroke="#475569"/><text x="140" y="114" text-anchor="middle">i &lt; n ?</text>
+  <rect x="238" y="98" width="84" height="24" rx="12" fill="#f1f5f9" stroke="#64748b"/><text x="280" y="114" text-anchor="middle">return LCP</text>
+  <polygon points="140,148 200,166 140,184 80,166" fill="#f1eafe" stroke="#7c3aed"/><text x="140" y="170" text-anchor="middle">rank[i] = 0 ?</text>
+  <rect x="230" y="154" width="64" height="24" rx="4" fill="#f1eafe" stroke="#7c3aed"/><text x="262" y="170" text-anchor="middle">h = 0</text>
+  <rect x="60" y="202" width="160" height="26" rx="4" fill="#fde7f2" stroke="#db2777"/><text x="140" y="219" text-anchor="middle">r = rank[i];  j = SA[r−1]</text>
+  <polygon points="140,248 214,272 140,296 66,272" fill="#e8f8ee" stroke="#16a34a"/><text x="140" y="269" text-anchor="middle" font-size="9.5">T[i+h] = T[j+h]</text><text x="140" y="281" text-anchor="middle" font-size="9">and both in range?</text>
+  <rect x="236" y="260" width="60" height="24" rx="4" fill="#e8f8ee" stroke="#16a34a"/><text x="266" y="276" text-anchor="middle">h = h+1</text>
+  <rect x="80" y="314" width="120" height="24" rx="4" fill="#e8f8ee" stroke="#16a34a"/><text x="140" y="330" text-anchor="middle">LCP[r] = h</text>
+  <rect x="60" y="354" width="160" height="26" rx="4" fill="#fff4e0" stroke="#d97706"/><text x="140" y="371" text-anchor="middle">if h &gt; 0:  h = h − 1</text>
+  <rect x="68" y="424" width="144" height="24" rx="4" fill="#e0f7fb" stroke="#0891b2"/><text x="140" y="440" text-anchor="middle">i = i + 1</text>
+  <g font-size="9.5">
+    <text x="210" y="104">no</text><text x="146" y="141">yes</text>
+    <text x="204" y="160" fill="#7c3aed">yes</text><text x="146" y="197">no</text>
+    <text x="217" y="266" fill="#15803d">yes</text><text x="146" y="308">no</text>
+    <text x="34" y="300" transform="rotate(-90 34 300)">next text position</text>
+  </g>
+</svg>
+<figcaption>Figure 2. One loop over text positions, plus an inner matching loop.</figcaption>
+</figure>
+</div>
+<div>
+<h3>4.3 State representation</h3>
+<p>The whole algorithm is described by the state <b>(i, h)</b>: which text position is being handled,
+and how many characters are already known to match. Every step moves to the next state by one of three transitions:</p>
+<figure>
+<svg width="320" height="250" viewBox="0 0 320 250" xmlns="http://www.w3.org/2000/svg" font-family="DejaVu Sans, Arial" font-size="10.5">
+  <defs><marker id="a3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#475569"/></marker></defs>
+  <circle cx="160" cy="60" r="42" fill="#e0f7fb" stroke="#0891b2" stroke-width="2"/>
+  <text x="160" y="57" text-anchor="middle" font-weight="bold">(i, h)</text>
+  <text x="160" y="72" text-anchor="middle" font-size="9">start of step</text>
+  <circle cx="160" cy="196" r="42" fill="#e8f8ee" stroke="#16a34a" stroke-width="2"/>
+  <text x="160" y="193" text-anchor="middle" font-weight="bold">(i+1, h')</text>
+  <text x="160" y="208" text-anchor="middle" font-size="9">next step</text>
+  <path d="M122,84 C60,120 70,160 122,176" fill="none" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#a3)"/>
+  <text x="8" y="126" fill="#7c3aed" font-size="9.5">rank[i] = 0</text>
+  <text x="8" y="139" fill="#7c3aed" font-size="9.5">h' = 0</text>
+  <path d="M160,102 L160,152" fill="none" stroke="#16a34a" stroke-width="1.6" marker-end="url(#a3)"/>
+  <text x="166" y="124" fill="#15803d" font-size="9.5">match m more</text>
+  <text x="166" y="137" fill="#15803d" font-size="9.5">LCP = h+m</text>
+  <path d="M198,84 C260,120 250,160 198,176" fill="none" stroke="#b45309" stroke-width="1.6" marker-end="url(#a3)"/>
+  <text x="246" y="122" fill="#b45309" font-size="9.5">h' = max(</text>
+  <text x="246" y="135" fill="#b45309" font-size="9.5">LCP − 1, 0)</text>
+  <path d="M200,40 C250,0 290,30 268,60" fill="none" stroke="#db2777" stroke-width="1.4" marker-end="url(#a3)" stroke-dasharray="4 3"/>
+  <text x="196" y="14" fill="#db2777" font-size="9.5">h++ while chars equal</text>
+</svg>
+<figcaption>Figure 3. State diagram. <b>h never drops by more than 1 per step</b>, which is the reason the algorithm runs in linear time.</figcaption>
+</figure>
+<div class="box note small">
+  <b>Invariant</b>: at the start of step i, the first h characters of suffix i and of its upper neighbour are known to be equal.
+  The inner loop only ever moves the pointer <code>i + h</code> forward, apart from the single step back from h−1 each round.
+</div>
+</div>
+</div>
+
+<!-- ============================== 5 ============================== -->
+<h2 class="pb">5. Manual dry run: "banana"</h2>
+<p>Inputs from §1: SA = [5, 3, 1, 0, 4, 2], rank = [3, 2, 5, 1, 4, 0]. Kasai visits i = 0, 1, …, 5.
+<span class="free">Amber</span> marks characters skipped because h was carried over. <span class="share">Green</span> marks characters matched in this step.
+<span class="bad">Red</span> marks the mismatch that stops the step.</p>
+
+<table>
+  <tr><th class="c">i</th><th>suffix i</th><th class="c">r = rank[i]</th><th class="c">j = SA[r−1]</th><th>suffix j (upper neighbour)</th><th class="c">h in</th><th>comparison</th><th class="c">cmp</th><th class="c">LCP[r]</th><th class="c">h out</th></tr>
+  <tr><td class="c">0</td><td class="mono">banana</td><td class="c">3</td><td class="c">1</td><td class="mono">anana</td><td class="c">0</td><td class="mono"><span class="bad">b≠a</span></td><td class="c">1</td><td class="c">LCP[3]=0</td><td class="c">0</td></tr>
+  <tr><td class="c">1</td><td class="mono">anana</td><td class="c">2</td><td class="c">3</td><td class="mono">ana</td><td class="c">0</td><td class="mono"><span class="share">a=a n=n a=a</span>, then "ana" ends</td><td class="c">3</td><td class="c">LCP[2]=3</td><td class="c">2</td></tr>
+  <tr><td class="c">2</td><td class="mono">nana</td><td class="c">5</td><td class="c">4</td><td class="mono">na</td><td class="c">2</td><td class="mono"><span class="free">n a</span> skipped, "na" ends</td><td class="c">0</td><td class="c">LCP[5]=2</td><td class="c">1</td></tr>
+  <tr><td class="c">3</td><td class="mono">ana</td><td class="c">1</td><td class="c">5</td><td class="mono">a</td><td class="c">1</td><td class="mono"><span class="free">a</span> skipped, "a" ends</td><td class="c">0</td><td class="c">LCP[1]=1</td><td class="c">0</td></tr>
+  <tr><td class="c">4</td><td class="mono">na</td><td class="c">4</td><td class="c">0</td><td class="mono">banana</td><td class="c">0</td><td class="mono"><span class="bad">n≠b</span></td><td class="c">1</td><td class="c">LCP[4]=0</td><td class="c">0</td></tr>
+  <tr><td class="c">5</td><td class="mono">a</td><td class="c">0</td><td class="c">–</td><td class="mono">(none: first in order)</td><td class="c">0</td><td>skip, h reset to 0</td><td class="c">0</td><td class="c">LCP[0]=0</td><td class="c">0</td></tr>
+  <tr><th colspan="7" style="text-align:right">total character comparisons</th><th class="c">5</th><th colspan="2">naive: 8</th></tr>
+</table>
+
+<p>The LCP array fills in out of order: positions <b>3, 2, 5, 1, 4, 0</b>, which is exactly rank[0…5]:</p>
+<table style="width:70%">
+  <tr><th>r</th><th class="c">0</th><th class="c">1</th><th class="c">2</th><th class="c">3</th><th class="c">4</th><th class="c">5</th></tr>
+  <tr><th>LCP[r]</th><td class="c lc">0</td><td class="c lc">1</td><td class="c lc">3</td><td class="c lc">0</td><td class="c lc">0</td><td class="c lc">2</td></tr>
+  <tr><th>written at step</th><td class="c">i=5</td><td class="c">i=3</td><td class="c">i=1</td><td class="c">i=0</td><td class="c">i=4</td><td class="c">i=2</td></tr>
+</table>
+
+<div class="box key"><b>Where the saving happens:</b> at i = 2 the previous step proved "anana"/"ana" share 3 characters.
+Dropping the first 'a' gives "nana"/"na" with 2 characters known in advance, so step i = 2 costs 0 comparisons.
+The same happens at i = 3. The program prints this table itself in section 4 of its report, matching the hand-worked one row for row:</div>
+<pre class="console">     i | r=rank[i] | j=SA[r-1] | h_in | cmp | LCP[r] | what happened
+  -----+-----------+-----------+------+-----+--------+--------------------------------------
+     0 |         3 |         1 |    0 |   1 |      0 | matched 0 more, LCP[3] = 0
+     1 |         2 |         3 |    0 |   3 |      3 | matched 3 more, LCP[2] = 3
+     2 |         5 |         4 |    2 |   0 |      2 | skipped 2 known char(s), a suffix ran out, ...
+     3 |         1 |         5 |    1 |   0 |      1 | skipped 1 known char(s), a suffix ran out, ...
+     4 |         4 |         0 |    0 |   1 |      0 | matched 0 more, LCP[4] = 0
+     5 |         0 |      none |    0 |   0 |      - | first in sorted order: nothing before it, h reset to 0</pre>
+
+<h3>Second dry run, "mississippi" (n = 11): the carried h in action</h3>
+<table>
+  <tr><th class="c">i</th><th class="c">r</th><th class="c">j</th><th>suffix i vs suffix j</th><th class="c">h in</th><th class="c">cmp</th><th class="c">LCP[r]</th></tr>
+  <tr><td class="c">0</td><td class="c">4</td><td class="c">1</td><td class="mono">mississippi / ississippi</td><td class="c">0</td><td class="c">1</td><td class="c">0</td></tr>
+  <tr><td class="c">1</td><td class="c">3</td><td class="c">4</td><td class="mono"><span class="share">issi</span>ssippi / <span class="share">issi</span>ppi</td><td class="c">0</td><td class="c">5</td><td class="c">4</td></tr>
+  <tr><td class="c">2</td><td class="c">10</td><td class="c">5</td><td class="mono"><span class="free">ssi</span>ssippi / <span class="free">ssi</span>ppi</td><td class="c hh">3</td><td class="c">1</td><td class="c">3</td></tr>
+  <tr><td class="c">3</td><td class="c">8</td><td class="c">6</td><td class="mono"><span class="free">si</span>ssippi / <span class="free">si</span>ppi</td><td class="c hh">2</td><td class="c">1</td><td class="c">2</td></tr>
+  <tr><td class="c">4</td><td class="c">2</td><td class="c">7</td><td class="mono"><span class="free">i</span>ssippi / <span class="free">i</span>ppi</td><td class="c hh">1</td><td class="c">1</td><td class="c">1</td></tr>
+  <tr><td class="c">5</td><td class="c">9</td><td class="c">3</td><td class="mono"><span class="share">s</span>sippi / <span class="share">s</span>issippi</td><td class="c">0</td><td class="c">2</td><td class="c">1</td></tr>
+  <tr><td class="c">6</td><td class="c">7</td><td class="c">8</td><td class="mono">sippi / ppi</td><td class="c">0</td><td class="c">1</td><td class="c">0</td></tr>
+  <tr><td class="c">7</td><td class="c">1</td><td class="c">10</td><td class="mono"><span class="share">i</span>ppi / <span class="share">i</span></td><td class="c">0</td><td class="c">1</td><td class="c">1</td></tr>
+  <tr><td class="c">8</td><td class="c">6</td><td class="c">9</td><td class="mono"><span class="share">p</span>pi / <span class="share">p</span>i</td><td class="c">0</td><td class="c">2</td><td class="c">1</td></tr>
+  <tr><td class="c">9</td><td class="c">5</td><td class="c">0</td><td class="mono">pi / mississippi</td><td class="c">0</td><td class="c">1</td><td class="c">0</td></tr>
+  <tr><td class="c">10</td><td class="c">0</td><td class="c">–</td><td class="mono">i (first in sorted order)</td><td class="c">0</td><td class="c">0</td><td class="c">0</td></tr>
+  <tr><th colspan="5" style="text-align:right">total</th><th class="c">16</th><th>naive: 22</th></tr>
+</table>
+<p class="small">Steps 2, 3 and 4 reuse the "issi" match from step 1 (h = 3, 2, 1): 6 characters known without comparing.
+Result: SA = [10, 7, 4, 1, 0, 9, 8, 6, 3, 5, 2], rank = [4, 3, 10, 8, 2, 9, 7, 1, 6, 5, 0], LCP = [0, 1, 1, 4, 0, 0, 1, 0, 2, 1, 3]. Longest repeated substring: <b>"issi"</b>.</p>
+
+<!-- ============================== 6 ============================== -->
+<h2 class="pb">6. Test report</h2>
+<h3>6.1 Input / output examples (from <code>run --examples</code>, saved in <code>docs/sample-output/</code>)</h3>
+<table>
+  <tr><th>#</th><th>Input</th><th>Type</th><th>SA</th><th>rank</th><th>LCP</th><th class="num">Kasai cmp</th><th class="num">Naive cmp</th><th>Pairs</th></tr>
+  <tr><td>1</td><td class="mono">banana</td><td>normal</td><td class="mono">[5,3,1,0,4,2]</td><td class="mono">[3,2,5,1,4,0]</td><td class="mono">[0,1,3,0,0,2]</td><td class="num">5</td><td class="num">8</td><td>4/4 PASS</td></tr>
+  <tr><td>2</td><td class="mono">mississippi</td><td>normal</td><td class="mono" style="font-size:7.8pt">[10,7,4,1,0,9,8,6,3,5,2]</td><td class="mono" style="font-size:7.8pt">[4,3,10,8,2,9,7,1,6,5,0]</td><td class="mono" style="font-size:7.8pt">[0,1,1,4,0,0,1,0,2,1,3]</td><td class="num">16</td><td class="num">22</td><td>4/4 PASS</td></tr>
+  <tr><td>3</td><td class="mono">a</td><td><b>boundary</b>: n = 1</td><td class="mono">[0]</td><td class="mono">[0]</td><td class="mono">[0]</td><td class="num">0</td><td class="num">0</td><td>none exist</td></tr>
+  <tr><td>4</td><td class="mono">aaaaa</td><td><b>boundary</b>: all equal</td><td class="mono">[4,3,2,1,0]</td><td class="mono">[4,3,2,1,0]</td><td class="mono">[0,1,2,3,4]</td><td class="num">4</td><td class="num">10</td><td>4/4 PASS</td></tr>
+  <tr><td>5</td><td class="mono">abcde</td><td><b>boundary</b>: all distinct</td><td class="mono">[0,1,2,3,4]</td><td class="mono">[0,1,2,3,4]</td><td class="mono">[0,0,0,0,0]</td><td class="num">4</td><td class="num">4</td><td>PASS</td></tr>
+  <tr><td>6</td><td class="mono">"" (empty)</td><td><b>boundary</b>: n = 0</td><td class="mono">[]</td><td class="mono">[]</td><td class="mono">[]</td><td class="num">0</td><td class="num">0</td><td>none exist</td></tr>
+</table>
+<p class="small">Expected values for 1 and 2 are textbook results. They were checked by hand (§5) and by brute force (test C below).</p>
+
+<div class="two">
+<div>
+<p><b>Boundary case "a"</b>: one suffix, nothing above it.</p>
+<pre class="console">  Suffix array : [0]
+  Rank array   : [0]
+  LCP array    : [0]
+  Longest repeated substring: (none)
+  Kasai : 0   (guaranteed &lt;= 3n = 3)
+  Nothing to verify: a text with 1
+  character(s) has no adjacent pairs.</pre>
+</div>
+<div>
+<p><b>Boundary case "aaaaa"</b>: a shorter suffix sorts first.</p>
+<pre class="console">  Suffix array : [4, 3, 2, 1, 0]
+  Rank array   : [4, 3, 2, 1, 0]
+  LCP array    : [0, 1, 2, 3, 4]
+  Longest repeated substring: "aaaa"
+  Kasai : 4   (guaranteed &lt;= 3n = 15)
+  Naive : 10
+  Both methods give the same LCP array: YES</pre>
+</div>
+</div>
+
+<p><b>Verification of user-selected pairs</b> (interactive session, text "abracadabra", pairs <code>1 4 7</code>; output condensed to one line per pair):</p>
+<pre class="console">  Pair (r=0, r=1)  PASS     upper "a"      lower "abra"     direct = 1, Kasai LCP[1] = 1
+  Pair (r=3, r=4)  PASS     upper "acadabra" lower "adabra"   direct = 1, Kasai LCP[4] = 1
+  Pair (r=6, r=7)  PASS     upper "bracadabra" lower "cadabra" direct = 0, Kasai LCP[7] = 0
+  Result: 3 of 3 selected pairs passed.</pre>
+
+<h3>6.2 Automated test suite (<code>test.bat</code> / <code>./test.sh</code>): 21 passed, 0 failed</h3>
+<table>
+  <tr><th style="width:24%">Group</th><th>What it checks</th><th style="width:12%">Result</th></tr>
+  <tr><td>A. Known answers</td><td>banana, mississippi, abab: SA and LCP; banana rank array; longest repeat "issi"</td><td>5 / 5 PASS</td></tr>
+  <tr><td>B. Boundary cases</td><td>"", "a", "aaaaa", "abcde", "edcba", text with spaces, capitals before small letters ("BanANA"), digits and symbols; no pairs when n &lt; 2</td><td>10 / 10 PASS</td></tr>
+  <tr><td>C. Brute force</td><td>1,500 random texts (lengths 0–80; alphabets "ab", "abc", "acgt", a–z): SA compared with sorting all suffix strings, LCP with direct counting, rank with the inverse rule</td><td>1 / 1 PASS</td></tr>
+  <tr><td>D. Verifier honesty</td><td>All correct pairs of mississippi pass; a deliberately wrong <code>LCP[3]</code> is reported FAIL</td><td>2 / 2 PASS</td></tr>
+  <tr><td>E. Linear bound</td><td>n = 100,000 on "aaa…", random acgt, "abab…": Kasai used 99,999 / 199,988 / 99,999 comparisons, all ≤ 3n = 300,000</td><td>3 / 3 PASS</td></tr>
+</table>
+<p class="small">Also run in CI on every push (<code>.github/workflows/ci.yml</code>). In addition,
+<code>tools/check-web-matches-java.js</code> runs 300 texts through both the Java program and the web demo's JavaScript
+and confirms identical SA, rank, LCP and comparison counts (0 mismatches).</p>
+
+<!-- ============================== 7 ============================== -->
+<h2 class="pb">7. Why Kasai: justification of the algorithm</h2>
+<table>
+  <tr><th style="width:24%">Approach to the LCP array</th><th style="width:15%">Time</th><th style="width:12%">Space</th><th>Verdict for this problem</th></tr>
+  <tr><td>Straightforward (naive): compare each sorted neighbour from character 0</td><td>O(n²) worst</td><td>O(1) extra</td><td>Simple, but repeats work. "aaa…a" with n = 16,000 needs 127,992,000 comparisons.</td></tr>
+  <tr><td><b>Kasai et al. (2001)</b></td><td><b>O(n)</b></td><td>O(n) (rank array)</td><td><b>Chosen.</b> Linear, about 15 lines, uses exactly the SA and rank the problem already asks for.</td></tr>
+  <tr><td>Hashing + binary search per pair</td><td>O(n log n)</td><td>O(n)</td><td>Slower, and hash collisions can give wrong answers. An exact result is required.</td></tr>
+  <tr><td>Suffix tree (Ukkonen) then read off depths</td><td>O(n)</td><td>O(n), but ~10–20× more memory</td><td>Same speed with much more code and memory. Too heavy for one array.</td></tr>
+  <tr><td>Φ-array / PLCP variant (Kärkkäinen et al.)</td><td>O(n)</td><td>O(n)</td><td>A cache-friendly refinement of the same idea. Kasai is the standard, easier-to-explain form.</td></tr>
+</table>
+
+<div class="box key"><b>In one sentence:</b> Kasai gives the exact LCP array in linear time. It needs nothing beyond the suffix array and the rank array
+that the analytics team already wants, and its single idea (h drops by at most 1) makes it short, provable and easy to verify.</div>
+
+<p><b>Why the suffix array is built by prefix doubling:</b> it is O(n log² n), short (about 40 lines), and easy to reason about
+round by round (§3.1 table). Linear-time builders (SA-IS, DC3) exist, but they are several hundred lines and are not what this case study
+assesses. The LCP step stays O(n) whichever builder is used, because Kasai only reads SA and rank.</p>
+
+<!-- ============================== 8 ============================== -->
+<h2>8. Complexity and measurements</h2>
+<h3>8.1 Per stage</h3>
+<table>
+  <tr><th>Stage</th><th>Time</th><th>Extra space</th><th>Reason</th></tr>
+  <tr><td>Suffix array</td><td>O(n log² n)</td><td>O(n)</td><td>≤ log₂ n rounds (k doubles), each an O(n log n) sort with O(1) comparisons</td></tr>
+  <tr><td>Rank array</td><td>O(n)</td><td>O(n)</td><td>one pass</td></tr>
+  <tr><td><b>Kasai LCP</b></td><td><b>O(n)</b>, ≤ 3n comparisons</td><td>O(n)</td><td>proof below</td></tr>
+  <tr><td>Naive LCP</td><td>O(n²) worst, about O(n) on random text</td><td>O(1)</td><td>restarts at 0 for each pair: 1 + 2 + … + (n−1)</td></tr>
+  <tr><td>Verify p pairs</td><td>O(p · n)</td><td>O(n)</td><td>direct recount per pair (p is small)</td></tr>
+  <tr><td><b>Whole program</b></td><td><b>O(n log² n)</b></td><td><b>O(n)</b></td><td>dominated by sorting. Arrays: SA, rank, LCP = 3n ints</td></tr>
+</table>
+
+<div class="box info nobreak"><b>Why Kasai does at most 3n comparisons.</b> Each comparison either <b>matches</b> (h goes up by 1) or
+<b>mismatches</b>, which ends the step, so there is at most one mismatch per i: ≤ n mismatches in total.
+h starts at 0, can never exceed n, and goes down by at most 1 per step, so it drops by ≤ n in total.
+Therefore h can go up by at most n + n = 2n in total, giving ≤ 2n matches. <b>Total ≤ 3n.</b> The test suite checks this bound at n = 100,000.</div>
+
+<h3>8.2 Measured: <code>run --bench</code> (LCP step only, character comparisons)</h3>
+<div class="two">
+<table>
+  <tr><th colspan="4">Worst case for naive: "aaa…a"</th></tr>
+  <tr><th class="num">n</th><th class="num">Kasai</th><th class="num">Naive</th><th class="num">ratio</th></tr>
+  <tr><td class="num">1,000</td><td class="num">999</td><td class="num">499,500</td><td class="num">500×</td></tr>
+  <tr><td class="num">2,000</td><td class="num">1,999</td><td class="num">1,999,000</td><td class="num">1,000×</td></tr>
+  <tr><td class="num">4,000</td><td class="num">3,999</td><td class="num">7,998,000</td><td class="num">2,000×</td></tr>
+  <tr><td class="num">8,000</td><td class="num">7,999</td><td class="num">31,996,000</td><td class="num">4,000×</td></tr>
+  <tr><td class="num">16,000</td><td class="num">15,999</td><td class="num">127,992,000</td><td class="num">8,000×</td></tr>
+</table>
+<table>
+  <tr><th colspan="4">Typical: random text over {a, c, g, t}</th></tr>
+  <tr><th class="num">n</th><th class="num">Kasai</th><th class="num">Naive</th><th class="num">ratio</th></tr>
+  <tr><td class="num">1,000</td><td class="num">1,990</td><td class="num">5,155</td><td class="num">2.6×</td></tr>
+  <tr><td class="num">2,000</td><td class="num">3,990</td><td class="num">11,365</td><td class="num">2.8×</td></tr>
+  <tr><td class="num">4,000</td><td class="num">7,989</td><td class="num">24,684</td><td class="num">3.1×</td></tr>
+  <tr><td class="num">8,000</td><td class="num">15,990</td><td class="num">53,368</td><td class="num">3.3×</td></tr>
+  <tr><td class="num">16,000</td><td class="num">31,988</td><td class="num">114,766</td><td class="num">3.6×</td></tr>
+</table>
+</div>
+<p><b>Reading the numbers.</b> When n doubles, Kasai's count doubles (linear). On "aaa…a" the naive count multiplies by 4 (quadratic),
+so the gap grows without limit. On random text, neighbours share only a few characters, so naive is about linear too,
+but Kasai still wins. Its guarantee is that it never degrades, whatever the input. Time on "aaa…a", n = 16,000:
+Kasai 0.06 ms against naive 155 ms on the test machine. Times vary by machine. Comparison counts do not.</p>
+
+<!-- ============================== 9 ============================== -->
+<h2>9. Assumptions</h2>
+<ol>
+  <li><b>Input</b>: one line of text, read whole (spaces kept). Any length; the dry-run table is printed only for n ≤ 60 to stay readable.</li>
+  <li><b>Character order</b>: Java <code>char</code> values (UTF-16 code units), as used by <code>String.compareTo</code>. So space (32) &lt; digits &lt; capitals &lt; small letters, and 'B' &lt; 'a'. Case-sensitive.</li>
+  <li><b>No sentinel</b>: the usual <code>$</code> end marker is not added. When one suffix is a prefix of another, the shorter one sorts first ("an" &lt; "ana"). The −1 key in prefix doubling does exactly this.</li>
+  <li><b>LCP convention</b>: <code>LCP[r]</code> belongs to the pair (r−1, r) and <code>LCP[0] = 0</code>. Some books store the pair (r, r+1) instead. The meaning is identical, shifted by one.</li>
+  <li><b>Indexing</b>: everything is 0-based.</li>
+  <li><b>Cost model</b>: "comparison" means one character-equality test. This is counted exactly, so the results do not depend on machine speed.</li>
+  <li><b>Empty text</b> gives three empty arrays and no pairs. This is a valid input, not an error.</li>
+</ol>
+
+<!-- ============================== 10 ============================== -->
+<h2 class="pb">10. Source code map and how to run</h2>
+<pre>src/kasai/
+├── Main.java                     menu + options (--text, --examples, --bench, --json, --help)
+├── core/   SuffixArrayBuilder    prefix doubling                 O(n log² n)
+│           RankArrayBuilder      rank[SA[r]] = r                 O(n)
+│           KasaiLcpBuilder       Kasai's algorithm               O(n)
+│           NaiveLcpBuilder       straightforward, for comparison O(n²)
+├── model/  SuffixAnalysis        runs the pipeline for one text, holds every result
+│           LcpResult, KasaiStep  LCP array + comparison count + dry-run rows
+├── verify/ AdjacentPairVerifier  independent check of selected pairs
+├── report/ ConsoleReport         the 6 printed sections
+└── bench/  ComplexityBenchmark   Kasai vs naive table
+test/kasai/KasaiTestSuite.java    21 tests, no JUnit needed
+web/                              animated live demo (index.html + one JS file per stage)</pre>
+
+<p><b>The Kasai core as it appears in the code</b> (<code>KasaiLcpBuilder.java</code>):</p>
+<pre>for (int i = 0; i &lt; n; i++) {
+    int r = rank[i];
+    if (r == 0) { h = 0; continue; }          // first suffix in sorted order: no upper neighbour
+    int j = suffixArray[r - 1];               // the suffix just above suffix i
+    while (i + h &lt; n &amp;&amp; j + h &lt; n) {          // extend the match, starting from h (not 0)
+        comparisons++;
+        if (text.charAt(i + h) != text.charAt(j + h)) break;
+        h++;
+    }
+    lcp[r] = h;
+    if (h &gt; 0) h--;                           // next suffix keeps at least h - 1 (key fact)
+}</pre>
+
+<div class="two">
+<div>
+<p><b>Run</b> (Java 8 or newer, nothing else):</p>
+<pre>run.bat                 (Windows)
+./run.sh                (Mac / Linux)
+run.bat --text banana
+run.bat --examples
+run.bat --bench
+test.bat                (21 tests)</pre>
+</div>
+<div>
+<p><b>Live demo</b>: open <code>web/index.html</code>, or the GitHub Pages site deployed from the repository.
+Six animated stages: suffixes sorting themselves → rank links → Kasai step by step with play / step / scrub →
+pair verification → Kasai vs naive race and growth chart → complexity summary.
+The JavaScript mirrors the Java classes and is cross-checked against them.</p>
+</div>
+</div>
+
+<!-- ============================== 11 ============================== -->
+<h2>11. Conclusion</h2>
+<p>The program accepts one text and builds the suffix array (prefix doubling), the rank array (inverse) and the LCP array using
+Kasai's algorithm. It then verifies any chosen adjacent pairs with an independent recount. All outputs match hand-worked dry runs and
+brute force on 1,500 random texts, and boundary inputs (empty, one character, all equal, all distinct) behave correctly.
+Kasai was chosen because it is <b>exact, linear (≤ 3n comparisons) and small</b>, and it needs only the arrays the team already wants.
+The measurements show the difference the straightforward approach makes: 15,999 comparisons against 127,992,000 at n = 16,000.</p>
+
+<p class="small" style="margin-top:14px">Reference: T. Kasai, G. Lee, H. Arimura, S. Arikawa, K. Park, "Linear-Time Longest-Common-Prefix
+Computation in Suffix Arrays and Its Applications", CPM 2001, LNCS 2089, pp. 181–192.
+U. Manber, G. Myers, "Suffix arrays: a new method for on-line string searches", SIAM J. Computing, 1993.</p>
+</body>
+</html>

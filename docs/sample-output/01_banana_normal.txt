@@ -1,0 +1,89 @@
+==========================================================================
+ 1. INPUT
+==========================================================================
+  Text   : "banana"
+  Length : n = 6
+  pos    :   0   1   2   3   4   5
+  char   :   b   a   n   a   n   a
+
+==========================================================================
+ 2. SUFFIX ARRAY and LCP ARRAY (suffixes in sorted order)
+==========================================================================
+  [brackets] = characters shared with the suffix in the row above = LCP[r]
+
+     r | SA[r] | LCP[r] | suffix
+  -----+-------+--------+-----------------------------------------------
+     0 |     5 |      - | a
+     1 |     3 |      1 | [a]na
+     2 |     1 |      3 | [ana]na
+     3 |     0 |      0 | banana
+     4 |     4 |      0 | na
+     5 |     2 |      2 | [na]na
+  (LCP[0] has no row above it, so it is defined as 0 and shown as '-')
+
+==========================================================================
+ 3. RANK ARRAY (inverse suffix array: text position -> sorted position)
+==========================================================================
+     i | char | rank[i] | meaning
+  -----+------+---------+--------------------------------------------
+     0 |  b   |       3 | suffix starting at 0 is #3 in sorted order
+     1 |  a   |       2 | suffix starting at 1 is #2 in sorted order
+     2 |  n   |       5 | suffix starting at 2 is #5 in sorted order
+     3 |  a   |       1 | suffix starting at 3 is #1 in sorted order
+     4 |  n   |       4 | suffix starting at 4 is #4 in sorted order
+     5 |  a   |       0 | suffix starting at 5 is #0 in sorted order
+  Inverse check rank[SA[r]] == r for every r: OK
+
+==========================================================================
+ 4. KASAI DRY RUN (state table: text positions visited in order 0, 1, 2, ...)
+==========================================================================
+  h_in  = characters carried over from the previous step (already known to match)
+  cmp   = character comparisons done in this step
+
+     i | r=rank[i] | j=SA[r-1] | h_in | cmp | LCP[r] | what happened
+  -----+-----------+-----------+------+-----+--------+--------------------------------------
+     0 |         3 |         1 |    0 |   1 |      0 | matched 0 more, LCP[3] = 0
+     1 |         2 |         3 |    0 |   3 |      3 | matched 3 more, LCP[2] = 3
+     2 |         5 |         4 |    2 |   0 |      2 | skipped 2 known char(s), a suffix ran out, no comparison needed, LCP[5] = 2
+     3 |         1 |         5 |    1 |   0 |      1 | skipped 1 known char(s), a suffix ran out, no comparison needed, LCP[1] = 1
+     4 |         4 |         0 |    0 |   1 |      0 | matched 0 more, LCP[4] = 0
+     5 |         0 |      none |    0 |   0 |      - | first in sorted order: nothing before it, h reset to 0
+
+==========================================================================
+ 5. VERIFICATION of selected adjacent suffix pairs (independent check)
+==========================================================================
+  Pair (r=0, r=1)  PASS
+    upper suffix : "a"
+    lower suffix : "ana"
+    common prefix: "a"  -> counted directly = 1, Kasai LCP[1] = 1
+    sorted order : correct (upper < lower)
+  Pair (r=2, r=3)  PASS
+    upper suffix : "anana"
+    lower suffix : "banana"
+    common prefix: ""  -> counted directly = 0, Kasai LCP[3] = 0
+    sorted order : correct (upper < lower)
+  Pair (r=4, r=5)  PASS
+    upper suffix : "na"
+    lower suffix : "nana"
+    common prefix: "na"  -> counted directly = 2, Kasai LCP[5] = 2
+    sorted order : correct (upper < lower)
+  Pair (r=1, r=2)  PASS
+    upper suffix : "ana"
+    lower suffix : "anana"
+    common prefix: "ana"  -> counted directly = 3, Kasai LCP[2] = 3
+    sorted order : correct (upper < lower)
+  Result: 4 of 4 selected pairs passed.
+
+==========================================================================
+ 6. SUMMARY (required output)
+==========================================================================
+  Suffix array : [5, 3, 1, 0, 4, 2]
+  Rank array   : [3, 2, 5, 1, 4, 0]
+  LCP array    : [0, 1, 3, 0, 0, 2]
+  Longest repeated substring: "ana"
+
+  Work done to build the LCP array (character comparisons):
+    Kasai : 5   (guaranteed <= 3n = 18)
+    Naive : 8
+    Both methods give the same LCP array: YES
+
