@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kasai LCP explainer: video engine</title>
+<style>
+  html, body { margin: 0; background: #000; }
+  canvas { display: block; }
+  #controls { position: fixed; bottom: 8px; left: 8px; color: #ccc; font: 13px sans-serif; }
+</style>
+</head>
+<body>
+<canvas id="screen" width="1280" height="720"></canvas>
+<div id="controls"></div>
+<!-- The same algorithm code the web demo uses, so every number in the video is computed, not typed. -->
+<script src="../web/js/algorithms.js"></script>
+<script src="draw.js"></script>
+<script src="scenes.js"></script>
+<script>
+/*
+ * Engine: given a timeline (start time and length of every narration beat), draws the frame for
+ * any moment t. render.js steps t forward 1/24 s at a time and turns the frames into the video.
+ * Opened directly in a browser (no timeline given), it plays a preview with estimated timings.
+ */
+(function () {
+  const canvas = document.getElementById("screen");
+  const ctx = canvas.getContext("2d");
+  let timeline = null;   // [{scene, beat, start, duration}]
+
+  function estimatedTimeline() {
+    const list = [];
+    let t = 0;
+    SCENES.forEach((scene, s) => scene.beats.forEach((say, b) => {
+      const duration = say.split(" ").length / 2.6 + 0.8;
+      list.push({ scene: s, beat: b, start: t, duration });
+      t += duration;
+    }));
+    return list;
+  }
+
+  function beatAt(t) {
+    let lo = 0, hi = timeline.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (timeline[mid].start <= t) lo = mid; else hi = mid - 1;
+    }
+    return timeline[lo];
+  }
+
+  window.totalDuration = () => {
+    const last = timeline[timeline.length - 1];
+    return last.start + last.duration;
+  };
+
+  window.renderAt = (t) => {
+    const beat = beatAt(t);
+    const scene = SCENES[beat.scene];
+    const local = Math.max(0, t - beat.start);
+    Draw.frame(ctx, scene, beat.scene, beat.beat, local, beat.duration, t, timeline);
+  };
+
+  window.setTimeline = (list) => { timeline = list; };
+  window.narration = () => SCENES.map((s) => ({ title: s.title, beats: s.beats }));
+
+  // Renders `count` frames starting at frame `first` and returns them as JPEG data URLs.
+  window.renderFrames = (first, count, fps) => {
+    const out = [];
+    for (let f = first; f < first + count; f++) {
+      window.renderAt(f / fps);
+      out.push(canvas.toDataURL("image/jpeg", 0.9));
+    }
+    return out;
+  };
+
+  // Preview mode (opened by hand): play in real time without audio.
+  window.addEventListener("load", () => {
+    if (window.__RENDERING__) return;
+    timeline = estimatedTimeline();
+    const begin = performance.now();
+    const params = new URLSearchParams(location.search);
+    const offset = Number(params.get("t") || 0);
+    (function loop() {
+      const t = offset + (performance.now() - begin) / 1000;
+      window.renderAt(Math.min(t, window.totalDuration() - 0.01));
+      document.getElementById("controls").textContent = "preview " + t.toFixed(1) + "s (add ?t=120 to jump)";
+      requestAnimationFrame(loop);
+    })();
+  });
+})();
+</script>
+</body>
+</html>

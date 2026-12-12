@@ -29,7 +29,7 @@
 
 **Live demo online:** https://forgefriendt.github.io/kasai-DSA/
 
-Extra material: [Project Walkthrough](docs/Project_Walkthrough.pdf) (what was asked → what was built) · [Learning Guide](docs/Learning_Guide.pdf) (start here if new to the topic) ·
+Extra material: [Project Walkthrough](docs/Project_Walkthrough.pdf) (what was asked → what was built) · [Code & Concepts Tutor](docs/Code_and_Concepts_Tutor.pdf) (every concept and every line of code explained) · [Learning Guide](docs/Learning_Guide.pdf) (start here if new to the topic) ·
 [Presentation](docs/Presentation.pdf) · [Presenting script](docs/Presenting_Script.md) · [Live web demo](web/index.html)
 
 ---
@@ -106,6 +106,7 @@ src/kasai/
 test/kasai/KasaiTestSuite.java      self-contained tests (no JUnit needed)
 web/                                live demo: index.html, css/, js/ (one file per stage)
 tools/check-web-matches-java.js     proves the web demo and Java give identical results
+video/                              source of the narrated explainer video (see video/README.md)
 docs/                               report, learning guide, presentation (PDF), sample outputs
 docs/src/                           HTML sources of the PDFs (rebuild: node tools/build-docs.js)
 .github/workflows/                  CI (build + tests) and Pages deployment

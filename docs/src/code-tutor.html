@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Code &amp; Concepts Tutor: Kasai LCP project</title>
+<link rel="stylesheet" href="print.css">
+<style>
+  body { font-size: 10.3pt; }
+  .hero { background: linear-gradient(135deg, #0f1a33, #0b6d7a); color: #fff; border-radius: 10px; padding: 18px 22px; }
+  .hero h1 { color: #fff; font-size: 21pt; }
+  .hero p { color: #bdf3fa; margin: 4px 0 0; }
+  h1.part { font-size: 19pt; color: #0b6d7a; border-bottom: 3px solid #12b5cb; padding-bottom: 4px; margin-top: 0; page-break-before: always; }
+  h2.file { font-family: "DejaVu Sans Mono", monospace; font-size: 12.5pt; border-bottom-color: #8b5cf6; margin-top: 26px; }
+  .oneline { background: #f1eafe; border-radius: 6px; padding: 5px 10px; margin: 4px 0 8px; }
+  .chunk { margin: 0 0 10px; page-break-inside: avoid; }
+  pre.code { margin: 0; font-size: 7.6pt; line-height: 1.32; white-space: pre-wrap; border-left-color: #8b5cf6; background: #fafbfd; }
+  pre.code .ln { color: #94a3b8; user-select: none; }
+  .explain { border-left: 4px solid #22c55e; background: #f3fbf6; padding: 5px 10px; font-size: 9.6pt; border-radius: 0 0 5px 5px; }
+  .explain .lines { display: inline-block; background: #15803d; color: #fff; border-radius: 3px; padding: 0 5px; font-size: 8pt; margin-right: 4px; }
+  .tiles { display: inline-flex; gap: 2px; vertical-align: middle; }
+  .tiles span { display: inline-block; width: 18px; height: 20px; line-height: 20px; text-align: center; border: 1px solid #94a3b8; border-radius: 3px; font-family: "DejaVu Sans Mono", monospace; font-size: 9.5pt; background: #fff; }
+  .tiles span.g { background: #c8f2d6; border-color: #16a34a; }
+  .tiles span.y { background: #fde7b0; border-color: #d97706; }
+  .tiles span.r { background: #fecaca; border-color: #dc2626; }
+  .tiles span.i { background: #f1f5f9; color: #64748b; border-style: dashed; }
+  .say { background: #fff8e8; border: 1px solid #f0d28a; border-radius: 6px; padding: 5px 10px; margin: 6px 0; page-break-inside: avoid; }
+  .say::before { content: "🗣 Say it: "; font-weight: bold; color: #b45309; }
+  .qa { page-break-inside: avoid; margin: 0 0 6px; }
+  .qa b.q { color: #0f1a33; }
+  .qa .a { margin-left: 14px; color: #334155; }
+  .toc2 div { margin: 2px 0; }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <h1>Code &amp; Concepts Tutor</h1>
+  <p>Every DSA idea and every line of Java in the Kasai LCP project, in plain language · Fauzan Baig · 150096724092</p>
+</div>
+
+<h2>How to use this guide</h2>
+<div class="toc2">
+  <div><b>Part A: Concepts from zero</b> (strings → sorting → Big-O → suffix array → prefix doubling → rank → LCP → Kasai and its proof)</div>
+  <div><b>Part B: Every line of code.</b> The real code (line numbers match your files), each piece followed by a <span style="background:#c8f2d6">green</span> explanation.</div>
+  <div><b>Part C: Every diagram</b>, and how to explain it</div>
+  <div><b>Part D: The web demo</b>: what each file does</div>
+  <div><b>Part E: Viva question bank</b> (concepts, code, "what if…", tricky ones)</div>
+</div>
+<p>Study order if short on time: A §9–12 → B (KasaiLcpBuilder) → C → E. Every example uses <b>"banana"</b> so you only need to remember one word.</p>
+<div class="box key"><b>The project in one breath:</b> take a text, sort all its endings (suffix array), make the reverse lookup (rank array),
+then use Kasai's trick to find how many letters each sorted neighbour pair shares (LCP array) in linear time, and double-check chosen pairs independently.</div>
+
+<!-- ================================================================== PART A -->
+<h1 class="part">Part A: The concepts, from zero</h1>
+
+<h2>§1 Strings, characters, positions</h2>
+<p>A <b>string</b> is a row of characters. Each character has a <b>position</b> (index) starting at <b>0</b>:</p>
+<table style="width:60%"><tr><th>position i</th><td class="c">0</td><td class="c">1</td><td class="c">2</td><td class="c">3</td><td class="c">4</td><td class="c">5</td></tr>
+<tr><th>character</th><td class="c">b</td><td class="c">a</td><td class="c">n</td><td class="c">a</td><td class="c">n</td><td class="c">a</td></tr></table>
+<p><b>n</b> = length = 6. Positions go from 0 to n−1. In Java: <code>text.length()</code> gives n, and <code>text.charAt(2)</code> gives 'n'.</p>
+<p>Inside the computer every character is a <b>number</b> (its code). Comparing characters means comparing these numbers:</p>
+<table style="width:80%"><tr><th>char</th><td>space</td><td>'0'…'9'</td><td>'A'…'Z'</td><td>'a'</td><td>'b'</td><td>'n'</td><td>'z'</td></tr>
+<tr><th>code</th><td>32</td><td>48…57</td><td>65…90</td><td>97</td><td>98</td><td>110</td><td>122</td></tr></table>
+<p>So <b>space &lt; digits &lt; CAPITALS &lt; small letters</b>, and 'B' (66) comes before 'a' (97). That's why the program is <b>case-sensitive</b>.</p>
+
+<h2>§2 Suffix, prefix, substring</h2>
+<table>
+  <tr><th style="width:18%">Word</th><th>Meaning</th><th style="width:38%">banana</th></tr>
+  <tr><td><b>Suffix</b></td><td>From some position to the <b>end</b>. A text of length n has exactly n (non-empty) suffixes. We name a suffix by its start position.</td><td>suffix 0 = banana, suffix 3 = ana, suffix 5 = a</td></tr>
+  <tr><td><b>Prefix</b></td><td>From the <b>start</b> to some position.</td><td>"ban" is a prefix of banana; "an" is a prefix of "ana"</td></tr>
+  <tr><td><b>Substring</b></td><td>Any continuous piece.</td><td>"nan"</td></tr>
+</table>
+<div class="box info"><b>Big fact:</b> every substring is a <b>prefix of some suffix</b>. "nan" = the start of suffix 2 ("nana").
+That's why studying suffixes tells us about <i>all</i> pieces of the text (repeats, distinct substrings, searching).</div>
+
+<h2>§3 Lexicographic (dictionary) order</h2>
+<p>How to decide which of two strings comes first:</p>
+<ol>
+  <li>Compare the first characters. If they differ, the smaller code wins.</li>
+  <li>If they are equal, move to the next character and repeat.</li>
+  <li>If one string <b>runs out</b> first (it's a prefix of the other), the <b>shorter one comes first</b>: "an" &lt; "ana".</li>
+</ol>
+<p>Example: "anana" vs "ana": a=a, n=n, a=a, then "ana" ends, so <b>"ana" &lt; "anana"</b>. In Java: <code>"ana".compareTo("anana") &lt; 0</code>.</p>
+
+<h2>§4 Arrays and the idea of an inverse</h2>
+<p>An <b>array</b> is a numbered row of boxes: <code>int[] a = new int[6]</code> gives boxes a[0] … a[5], all starting at 0. Reading or writing a box by number is <b>O(1)</b> (instant).</p>
+<p>The suffix array holds the numbers 0…n−1, each exactly once, in a different order: a <b>permutation</b>. Every permutation has an <b>inverse</b> that undoes it.
+If <code>SA[3] = 0</code> ("place 3 holds suffix 0"), then the inverse says <code>rank[0] = 3</code> ("suffix 0 is in place 3").</p>
+<div class="say">SA goes from sorted place to text position; rank goes from text position to sorted place. They undo each other: rank[SA[r]] = r.</div>
+
+<h2>§5 Sorting and comparators</h2>
+<p><b>Sorting</b> = putting items in order. Good general sorts (Java's <code>Arrays.sort</code>, which uses TimSort for objects) take <b>O(n log n)</b> comparisons.</p>
+<p>A <b>Comparator</b> is a rule you give to the sort: <code>compare(a, b)</code> returns <b>negative</b> if a comes first, <b>0</b> if they are equal, or <b>positive</b> if b comes first.
+We sort the numbers 0…n−1 (suffix starts) with a rule that compares the <i>suffixes</i> they stand for.</p>
+
+<h2>§6 Big-O: how work grows</h2>
+<table>
+  <tr><th>Notation</th><th>Meaning</th><th>n = 1,000 → 16,000 (×16)</th><th>In this project</th></tr>
+  <tr><td><b>O(1)</b></td><td>constant</td><td>same work</td><td>rank[i], SA[r] lookups</td></tr>
+  <tr><td><b>O(n)</b></td><td>linear: double n, double the work</td><td>×16</td><td>rank array, <b>Kasai</b></td></tr>
+  <tr><td><b>O(n log n)</b></td><td>a bit more than linear</td><td>about ×22</td><td>one sort</td></tr>
+  <tr><td><b>O(n log² n)</b></td><td>a bit more again</td><td>about ×31</td><td>suffix array (log n sorts)</td></tr>
+  <tr><td><b>O(n²)</b></td><td>quadratic: double n, 4× the work</td><td>×256</td><td>naive LCP on "aaa…a"</td></tr>
+</table>
+<p><b>Time complexity</b> counts steps; <b>space complexity</b> counts extra memory. We count <b>character comparisons</b> because they're exact and don't depend on the computer.</p>
+<p><b>Sum you must know:</b> 1 + 2 + … + (n−1) = n(n−1)/2, which is O(n²). For n = 16,000 that's 127,992,000, exactly the naive count in the benchmark.</p>
+
+<h2>§7 The suffix array (SA)</h2>
+<table style="width:75%">
+  <tr><th>sorted place r</th><th>suffix</th><th>starts at = SA[r]</th></tr>
+  <tr><td class="c">0</td><td class="mono">a</td><td class="c">5</td></tr>
+  <tr><td class="c">1</td><td class="mono">ana</td><td class="c">3</td></tr>
+  <tr><td class="c">2</td><td class="mono">anana</td><td class="c">1</td></tr>
+  <tr><td class="c">3</td><td class="mono">banana</td><td class="c">0</td></tr>
+  <tr><td class="c">4</td><td class="mono">na</td><td class="c">4</td></tr>
+  <tr><td class="c">5</td><td class="mono">nana</td><td class="c">2</td></tr>
+</table>
+<p>SA = <b>[5, 3, 1, 0, 4, 2]</b>. We store only <b>numbers</b>, not the suffix texts. Storing all suffixes would take 1 + 2 + … + n characters,
+which is O(n²) memory. Storing n numbers is O(n), and any suffix can be rebuilt from its start position.</p>
+
+<h2>§8 Prefix doubling: how the suffix array is built</h2>
+<p><b>Idea:</b> sort by the first 1 character, then the first 2, then 4, then 8, … Each round doubles the length, and it never compares long strings, only <b>pairs of numbers</b>.</p>
+<p><b>Why a pair of numbers is enough:</b> the first 2k characters of suffix i = (its first k characters) followed by (the first k characters of suffix i+k).
+After the previous round we already have a number (rank) for "first k characters" of <i>every</i> suffix. So:</p>
+<div class="box key">key of suffix i in this round = ( rank[i], rank[i+k] ), with −1 if i+k is past the end (the suffix ran out, so it sorts first).</div>
+<p><b>Full trace on banana</b> (this is exactly what <code>SuffixArrayBuilder</code> does):</p>
+<table>
+  <tr><th>step</th><th>keys for i = 0,1,2,3,4,5</th><th>sorted order</th><th>new rank[i] for i = 0…5</th><th>meaning</th></tr>
+  <tr><td>start</td><td>chars b a n a n a = 98 97 110 97 110 97</td><td>–</td><td>98 97 110 97 110 97</td><td>sorted by 1 char</td></tr>
+  <tr><td>k = 1</td><td>(98,97) (97,110) (110,97) (97,110) (110,97) (97,−1)</td><td>5, 1, 3, 0, 2, 4</td><td>2 1 3 1 3 0</td><td>by 2 chars: "an" (1,3) and "na" (2,4) still tie</td></tr>
+  <tr><td>k = 2</td><td>(2,3) (1,1) (3,3) (1,0) (3,−1) (0,−1)</td><td><b>5, 3, 1, 0, 4, 2</b></td><td><b>3 2 5 1 4 0</b></td><td>by 4 chars: all different, stop</td></tr>
+</table>
+<p>How the new ranks are given (k = 1 row): walk the sorted order 5, 1, 3, 0, 2, 4. Suffix 5 gets 0. Suffix 1's key (97,110) differs from (97,−1), so it gets 1. Suffix 3 has the same key as suffix 1, so it also gets 1.
+Suffix 0 is different, so 2. Suffix 2 is different, so 3. Suffix 4 is the same as 2, so 3.</p>
+<p><b>When does it stop?</b> When all ranks are different (the biggest rank is n−1). At most about log₂ n rounds, because after round k we compare 2k characters, and 2k ≥ n is enough for any text.
+<b>Cost:</b> log n rounds × O(n log n) sort = <b>O(n log² n)</b>.</p>
+
+<h2>§9 The rank array</h2>
+<p><code>rank[SA[r]] = r</code>. One loop over r. Banana: SA = [5,3,1,0,4,2] → rank = <b>[3, 2, 5, 1, 4, 0]</b>. Read it as "suffix 0 (banana) is in place 3".</p>
+<p><b>Why Kasai needs it:</b> Kasai walks i = 0, 1, 2 … and must find the suffix just above suffix i in sorted order. With rank that's two lookups:
+<code>r = rank[i]</code>, <code>j = SA[r − 1]</code>. Both are O(1).</p>
+
+<h2>§10 LCP and the LCP array</h2>
+<p><b>LCP(x, y)</b> = Longest Common Prefix length = how many characters match from the start. LCP("anana", "ana") = 3. LCP("banana", "na") = 0.</p>
+<p><b>LCP array:</b> <code>LCP[r]</code> = LCP of the suffixes at sorted places r−1 and r. <code>LCP[0] = 0</code> because place 0 has nobody above it.</p>
+<table style="width:75%">
+  <tr><th>r</th><th>suffix (shared part highlighted)</th><th>LCP[r]</th></tr>
+  <tr><td class="c">0</td><td class="mono">a</td><td class="c">0</td></tr>
+  <tr><td class="c">1</td><td class="mono"><span class="share">a</span>na</td><td class="c">1</td></tr>
+  <tr><td class="c">2</td><td class="mono"><span class="share">ana</span>na</td><td class="c">3</td></tr>
+  <tr><td class="c">3</td><td class="mono">banana</td><td class="c">0</td></tr>
+  <tr><td class="c">4</td><td class="mono">na</td><td class="c">0</td></tr>
+  <tr><td class="c">5</td><td class="mono"><span class="share">na</span>na</td><td class="c">2</td></tr>
+</table>
+<p><b>What it's used for:</b></p>
+<ul>
+  <li><b>Longest repeated substring</b> = the biggest LCP value's prefix: banana → "ana", mississippi → "issi".</li>
+  <li><b>Number of distinct substrings</b> = n(n+1)/2 − (sum of LCP). Banana: 21 − 6 = <b>15</b>; mississippi: 66 − 13 = 53.</li>
+  <li>Faster pattern search, DNA repeat finding, plagiarism/duplicate detection, compression.</li>
+</ul>
+<div class="box info"><b>Why only neighbours?</b> In sorted order, the suffixes that share the most with any suffix sit right next to it.
+(In a dictionary, the words starting "cat…" are all together.) So neighbour LCPs carry all the information.</div>
+
+<h2>§11 Kasai's key fact, slowly</h2>
+<p><b>Claim:</b> if suffix i shares h ≥ 1 letters with the suffix just above it (call it j), then suffix i+1 shares <b>at least h − 1</b> letters with the suffix just above <i>it</i>.</p>
+<p><b>Picture (banana, i = 1):</b></p>
+<p style="margin-left:16px">suffix i = 1: <span class="tiles"><span class="g">a</span><span class="g">n</span><span class="g">a</span><span>n</span><span>a</span></span>
+&nbsp; above it, j = 3: <span class="tiles"><span class="g">a</span><span class="g">n</span><span class="g">a</span></span> &nbsp; h = 3</p>
+<p style="margin-left:16px">Drop the first letter of both: suffix 2: <span class="tiles"><span class="y">n</span><span class="y">a</span><span>n</span><span>a</span></span>
+&nbsp; suffix 4: <span class="tiles"><span class="y">n</span><span class="y">a</span></span> &nbsp; they still share h − 1 = 2</p>
+<p><b>Why it's always true, in three small steps:</b></p>
+<ol>
+  <li>j is above i, and they start with the same letter. Removing that same first letter keeps the order, so <b>suffix j+1 is still above suffix i+1</b>, and they share <b>h − 1</b> letters.</li>
+  <li>The suffix <i>directly</i> above i+1 is either j+1 itself or something sorted <b>between</b> j+1 and i+1.</li>
+  <li>Anything sorted between two strings that both start with some letters must start with those same letters too
+  (every dictionary word between "catapult" and "category" starts with "cat"). So the suffix directly above i+1 shares <b>≥ h − 1</b> letters with it.</li>
+</ol>
+<div class="say">Losing one letter from the front can lose at most one match. So LCP of the next suffix is at least this LCP minus one, and Kasai carries h − 1 forward.</div>
+<p><b>Why go in text order?</b> The fact links suffix i to suffix <b>i+1</b>, which are neighbours in the <i>text</i>, not in sorted order. So Kasai visits i = 0, 1, 2, … and uses rank to find each one's sorted neighbour.</p>
+
+<h2>§12 Why Kasai is O(n): the "≤ 3n" argument</h2>
+<p>Every character comparison is either a <b>match</b> (h goes up by 1) or a <b>mismatch</b> (the step ends).</p>
+<ul>
+  <li><b>Mismatches:</b> at most one per step, so at most n.</li>
+  <li><b>Matches:</b> h can never be more than n. It goes <b>down</b> by at most 1 per step, so it goes down at most n times in total. Something that stays between 0 and n and goes down at most n times can go <b>up</b> at most n + n = 2n times. So there are at most 2n matches.</li>
+  <li>Total ≤ 3n, which is O(n). The test suite checks this at n = 100,000.</li>
+</ul>
+<p>This style of argument is called <b>amortized analysis</b>: one step can be expensive (step i = 1 of mississippi did 5 comparisons),
+but expensive steps "pay in advance" for cheap later steps (the next three steps did 1 each), so the <b>total</b> is small.</p>
+<p class="small"><b>Fine point:</b> the line <code>h = 0</code> at r = 0 never actually lowers h. When we reach the smallest suffix, h is already 0,
+because a positive carried h would mean the suffix has someone above it. It's a safety line.</p>
+
+<h2>§13 The straightforward (naive) method</h2>
+<p>For each r, compare the two neighbours from letter 0. It gives the same answers but forgets what it learned. On "aaaaa", neighbours share 1, 2, 3, 4 letters,
+so the total is 1 + 2 + 3 + 4 = 10 matches (plus nothing else). Kasai needs 4. For n = 16,000: 127,992,000 against 15,999.</p>
+<p>On random text, neighbours share only a few letters, so naive is fast too (about 3× slower than Kasai in the benchmark). <b>Kasai's value is the guarantee</b>: it is never slow, whatever the text.</p>
+
+<h2>§14 Testing ideas used</h2>
+<table>
+  <tr><th style="width:24%">Idea</th><th>Meaning here</th></tr>
+  <tr><td>Known answers</td><td>Compare with results checked by hand (banana, mississippi).</td></tr>
+  <tr><td>Boundary cases</td><td>The edges where code usually breaks: empty text, 1 character, all equal, all different.</td></tr>
+  <tr><td>Brute force / ground truth</td><td>A slow, obviously correct method (sort the real strings, count directly) to compare against.</td></tr>
+  <tr><td>Random testing + seed</td><td>Thousands of random inputs. A fixed <b>seed</b> makes the "random" texts the same on every run, so failures can be repeated.</td></tr>
+  <tr><td>Mutation check</td><td>Break a value on purpose; the checker must notice (test D).</td></tr>
+  <tr><td>Continuous integration (CI)</td><td>GitHub runs all tests automatically on every push.</td></tr>
+</table>
+
+<h2>§15 Java words you will see (cheat sheet)</h2>
+<table>
+  <tr><th style="width:26%">Code</th><th>Meaning</th></tr>
+  <tr><td><code>package kasai.core;</code></td><td>Which folder/group the class belongs to</td></tr>
+  <tr><td><code>import java.util.List;</code></td><td>"I'll use this class from another package"</td></tr>
+  <tr><td><code>public / private</code></td><td>Usable from anywhere / only inside this class</td></tr>
+  <tr><td><code>static</code></td><td>Belongs to the class itself; call it without creating an object</td></tr>
+  <tr><td><code>final</code></td><td>Can't be changed (variable/field) or extended (class)</td></tr>
+  <tr><td><code>int[] a = new int[n];</code></td><td>An array of n integers, all 0</td></tr>
+  <tr><td><code>Integer</code> vs <code>int</code></td><td>Object version vs plain number (boxing and unboxing convert between them)</td></tr>
+  <tr><td><code>long</code></td><td>A bigger whole number (64-bit)</td></tr>
+  <tr><td><code>List&lt;Integer&gt;</code>, <code>ArrayList</code></td><td>A list that grows; &lt;Integer&gt; says what it holds (generics)</td></tr>
+  <tr><td><code>cond ? x : y</code></td><td>Ternary: x if cond is true, else y</td></tr>
+  <tr><td><code>for (int i = 0; i &lt; n; i++)</code></td><td>Repeat with i = 0, 1, …, n−1</td></tr>
+  <tr><td><code>for (int r : list)</code></td><td>For each item in the list</td></tr>
+  <tr><td><code>while (cond) { … }</code></td><td>Repeat while cond is true</td></tr>
+  <tr><td><code>break</code> / <code>continue</code></td><td>Leave the loop / skip to the next round</td></tr>
+  <tr><td><code>text.charAt(i)</code>, <code>substring(a)</code>, <code>compareTo</code></td><td>Character at i / text from a to the end / dictionary comparison</td></tr>
+  <tr><td><code>new Comparator&lt;Integer&gt;() { … }</code></td><td>Anonymous class: a one-off comparison rule</td></tr>
+  <tr><td><code>@Override</code></td><td>"This method replaces the one defined in the interface"</td></tr>
+  <tr><td><code>try { … } catch (X e) { … }</code></td><td>Try something; if error X happens, handle it instead of crashing</td></tr>
+  <tr><td><code>printf("%4d %s%n", …)</code></td><td>Formatted printing: number padded to width 4, text, new line</td></tr>
+  <tr><td><code>System.exit(1)</code></td><td>End the program with "failure" status</td></tr>
+</table>
+
+<!-- ================================================================== PART B -->
+<h1 class="part">Part B: Every line of code</h1>
+<p>Files in the order to learn them: the algorithms (<code>core</code>), the data holders (<code>model</code>), the checker (<code>verify</code>),
+then the program around them (<code>Main</code>, report, benchmark, tests). Line numbers match the files in <code>src/</code> and <code>test/</code>.</p>
+<h2 class="file">src/kasai/core/KasaiLcpBuilder.java</h2>
+<div class="oneline"><b>In one line:</b> Kasai's algorithm: builds the LCP array in O(n) by carrying h from one suffix to the next.</div>
+<p>This is <b>the heart of the case study</b>. If you learn only one file, learn this one.</p>
+<div class="chunk"><pre class="code"><span class="ln">  1</span> package kasai.core;
+<span class="ln">  2</span> 
+<span class="ln">  3</span> import java.util.ArrayList;
+<span class="ln">  4</span> import java.util.List;
+<span class="ln">  5</span> 
+<span class="ln">  6</span> import kasai.model.KasaiStep;
+<span class="ln">  7</span> import kasai.model.LcpResult;</pre><div class="explain"><span class="lines">lines 1–7</span> <b>package</b> = the folder this file lives in (<code>src/kasai/core</code>). It works like a surname for the class, so its full name is <code>kasai.core.KasaiLcpBuilder</code>.<br><b>import</b> = "I'm going to use these classes from elsewhere": <code>ArrayList</code>/<code>List</code> (Java's growable lists) and our own <code>KasaiStep</code>, <code>LcpResult</code>.</div></div>
+<div class="chunk"><pre class="code"><span class="ln">  9</span> /**
+<span class="ln"> 10</span>  * KASAI&#x27;S ALGORITHM (Kasai, Lee, Arimura, Arikawa, Park - 2001): builds the LCP array in O(n).
+<span class="ln"> 11</span>  *
+<span class="ln"> 12</span>  * ---------------------------------------------------------------------------------------------
+<span class="ln"> 13</span>  * The key fact (the whole algorithm rests on it)
+<span class="ln"> 14</span>  * ---------------------------------------------------------------------------------------------
+<span class="ln"> 15</span>  * Suppose suffix i shares h &gt;= 1 characters with its sorted neighbour j (the suffix just above it).
+<span class="ln"> 16</span>  * Delete the first character of both: suffix i+1 and suffix j+1 still share h-1 characters.
+<span class="ln"> 17</span>  * Suffix j+1 sorts before suffix i+1, so the real neighbour of i+1 is either j+1 or something
+<span class="ln"> 18</span>  * squeezed between them - which must share AT LEAST those h-1 characters too.
+<span class="ln"> 19</span>  *
+<span class="ln"> 20</span>  *     LCP of suffix (i+1)  &gt;=  LCP of suffix i  - 1
+<span class="ln"> 21</span>  *
+<span class="ln"> 22</span>  * So when we move from position i to i+1 we never restart counting at 0: the first h-1
+<span class="ln"> 23</span>  * characters are already known to match and we only compare from there on.
+<span class="ln"> 24</span>  *
+<span class="ln"> 25</span>  * ---------------------------------------------------------------------------------------------
+<span class="ln"> 26</span>  * Why it is linear
+<span class="ln"> 27</span>  * ---------------------------------------------------------------------------------------------
+<span class="ln"> 28</span>  * h never exceeds n and goes down by at most 1 per position (n times in total), so it can go up
+<span class="ln"> 29</span>  * at most 2n times in total. Each position also has at most one failing comparison.
+<span class="ln"> 30</span>  * Total character comparisons &lt;= 3n  -&gt;  O(n) time. Extra memory: the LCP array, O(n).
+<span class="ln"> 31</span>  *
+<span class="ln"> 32</span>  * The naive method (NaiveLcpBuilder) restarts at 0 for every pair and can need O(n^2).
+<span class="ln"> 33</span>  */</pre><div class="explain"><span class="lines">lines 9–33</span> A <b>comment</b> (Java ignores everything between <code>/**</code> and <code>*/</code>). It is the algorithm's proof written for humans: the key fact <i>LCP(i+1) ≥ LCP(i) − 1</i> and why the total work is ≤ 3n. Part A §11–12 explains both slowly.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 34</span> public final class KasaiLcpBuilder {
+<span class="ln"> 35</span> 
+<span class="ln"> 36</span>     private KasaiLcpBuilder() { }</pre><div class="explain"><span class="lines">lines 34–36</span> <b>public</b>: other packages may use it. <b>final</b>: nobody can extend (subclass) it. The <b>private constructor</b> <code>private KasaiLcpBuilder() { }</code> means nobody can write <code>new KasaiLcpBuilder()</code>. That's on purpose: the class is just a container for one <b>static</b> method, like Java's <code>Math</code> class (a "utility class").</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 38</span>     /**
+<span class="ln"> 39</span>      * @param text         the input text
+<span class="ln"> 40</span>      * @param suffixArray  SA from SuffixArrayBuilder
+<span class="ln"> 41</span>      * @param rankArray    inverse of SA from RankArrayBuilder
+<span class="ln"> 42</span>      * @param recordSteps  true = also save every step as a KasaiStep (for the dry-run table)
+<span class="ln"> 43</span>      */</pre><div class="explain"><span class="lines">lines 38–43</span> Documentation for the method's four inputs (<code>@param</code> lines). <code>recordSteps</code> exists so the same code can (a) run fast in the benchmark (<code>false</code>) and (b) save every step for the dry-run table (<code>true</code>).</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 44</span>     public static LcpResult build(String text, int[] suffixArray, int[] rankArray, boolean recordSteps) {</pre><div class="explain"><span class="lines">line 44</span> The method signature. <b>static</b>: you call it on the class, <code>KasaiLcpBuilder.build(...)</code>, with no object needed. It returns an <code>LcpResult</code>, a small box holding three things: the LCP array, the comparison count, and the steps.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 45</span>         int n = text.length();
+<span class="ln"> 46</span>         int[] lcp = new int[n];
+<span class="ln"> 47</span>         List&lt;KasaiStep&gt; steps = recordSteps ? new ArrayList&lt;KasaiStep&gt;(n) : null;
+<span class="ln"> 48</span>         long totalComparisons = 0;</pre><div class="explain"><span class="lines">lines 45–48</span> <b>Setup.</b><br>• <code>n</code> = number of characters.<br>• <code>new int[n]</code> makes an array of n integers. <b>Java fills new int arrays with 0</b>, which is why <code>LCP[0]</code> is 0 without us writing it.<br>• <code>recordSteps ? new ArrayList…(n) : null</code> is the <b>ternary operator</b>: <i>condition ? valueIfTrue : valueIfFalse</i>. We only make the list if we need it.<br>• <code>long totalComparisons</code>: <code>long</code> holds bigger numbers than <code>int</code> (up to 9×10¹⁸), so a count never overflows.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 50</span>         int h = 0;   // characters already known to match, carried from the previous text position</pre><div class="explain"><span class="lines">line 50</span> <b>h is Kasai's memory</b>: how many characters we already <i>know</i> match at the start of the next step. It lives <b>outside</b> the loop, so its value survives from one i to the next. That survival is the whole trick.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 52</span>         // Visit suffixes in TEXT order: 0, 1, 2, ... (this order is what makes the carry-over work)
+<span class="ln"> 53</span>         for (int i = 0; i &lt; n; i++) {
+<span class="ln"> 54</span>             int r = rankArray[i];</pre><div class="explain"><span class="lines">lines 52–54</span> The main loop: <code>i</code> = 0, 1, 2, … n−1, the suffixes in the order they start in the text (<b>not</b> sorted order).<br><code>r = rankArray[i]</code>: where suffix i sits in sorted order. This lookup is O(1), and it's the reason we built the rank array. Without it we'd have to search the suffix array for i every time (O(n) each, O(n²) total).<br><i>banana, i = 0:</i> rank[0] = 3, so "banana" is 4th in sorted order.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 56</span>             // The smallest suffix has nobody above it in sorted order: LCP[0] stays 0, and the
+<span class="ln"> 57</span>             // carried value is no longer valid, so it is reset.
+<span class="ln"> 58</span>             if (r == 0) {
+<span class="ln"> 59</span>                 h = 0;
+<span class="ln"> 60</span>                 if (recordSteps) {
+<span class="ln"> 61</span>                     steps.add(new KasaiStep(i, r, KasaiStep.NO_PREVIOUS_SUFFIX, 0, 0, 0));
+<span class="ln"> 62</span>                 }
+<span class="ln"> 63</span>                 continue;
+<span class="ln"> 64</span>             }</pre><div class="explain"><span class="lines">lines 56–64</span> <b>Special case r = 0</b>: suffix i is the smallest of all, so there is no suffix above it to compare with.<br>• <code>LCP[0]</code> stays 0 (already 0 from <code>new int[n]</code>).<br>• <code>h = 0</code>: the carried value only makes sense if there is an upper neighbour, so we reset it to the safe value 0.<br>• If recording, save a step with <code>NO_PREVIOUS_SUFFIX</code> (−1) as j.<br>• <b>continue</b> = skip the rest of this loop round and go to the next i.<br><i>banana:</i> this happens at i = 5 ("a").</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 66</span>             int j = suffixArray[r - 1];   // the suffix just above suffix i in sorted order
+<span class="ln"> 67</span>             int carriedLength = h;
+<span class="ln"> 68</span>             int comparisonsThisStep = 0;</pre><div class="explain"><span class="lines">lines 66–68</span> <code>j</code> = the start of the suffix <b>directly above</b> suffix i in sorted order (sorted position r−1).<br><code>carriedLength = h</code> remembers how many characters we got for free (h_in, shown in the dry-run table). <code>comparisonsThisStep</code> counts the work done in this step only.<br><i>banana, i = 1:</i> r = 2, so j = SA[1] = 3 ("ana").</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 70</span>             // Extend the match, starting after the h characters we already know are equal.
+<span class="ln"> 71</span>             while (i + h &lt; n &amp;&amp; j + h &lt; n) {
+<span class="ln"> 72</span>                 comparisonsThisStep++;
+<span class="ln"> 73</span>                 if (text.charAt(i + h) != text.charAt(j + h)) {
+<span class="ln"> 74</span>                     break;
+<span class="ln"> 75</span>                 }
+<span class="ln"> 76</span>                 h++;
+<span class="ln"> 77</span>             }</pre><div class="explain"><span class="lines">lines 70–77</span> <b>The comparing loop.</b> It starts at offset <b>h</b>, not 0, because the first h characters are already known to be equal.<br>• <code>i + h &lt; n &amp;&amp; j + h &lt; n</code>: neither suffix has run out of characters. Without this check, <code>charAt</code> would crash with <i>StringIndexOutOfBoundsException</i>.<br>• Each time round we do one character comparison, so count it.<br>• Characters differ: <b>break</b> (leave the loop). The match length is h.<br>• Characters equal: <code>h++</code> (one more matching character) and go again.<br><i>banana, i = 1:</i> compares a=a, n=n, a=a, so h becomes 3. Then "ana" has ended (j+h = 6 = n), so the loop stops: 3 comparisons.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 79</span>             lcp[r] = h;
+<span class="ln"> 80</span>             totalComparisons += comparisonsThisStep;
+<span class="ln"> 81</span>             if (recordSteps) {
+<span class="ln"> 82</span>                 steps.add(new KasaiStep(i, r, j, carriedLength, h, comparisonsThisStep));
+<span class="ln"> 83</span>             }</pre><div class="explain"><span class="lines">lines 79–83</span> Store the answer at index <b>r</b> (the sorted position), <b>not i</b>. Because i goes 0, 1, 2… but r jumps around (banana: 3, 2, 5, 1, 4, 0), the LCP array fills up <b>out of order</b>. Then add this step's comparisons to the total and save the step row.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 85</span>             // Moving to suffix i+1 removes one leading character, so at most one matched char is lost.
+<span class="ln"> 86</span>             if (h &gt; 0) {
+<span class="ln"> 87</span>                 h--;
+<span class="ln"> 88</span>             }
+<span class="ln"> 89</span>         }</pre><div class="explain"><span class="lines">lines 85–89</span> <b>The key line of the whole project.</b> The next suffix (i+1) is this one minus its first character, so it loses at most one of the h matches: <i>LCP(i+1) ≥ h − 1</i>. We keep h − 1 for the next round.<br>The <code>if (h &gt; 0)</code> guard stops h going negative when h is already 0.<br><i>banana:</i> after i = 1 (h = 3), h becomes 2, so step i = 2 starts already knowing "na" = "na".</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 91</span>         return new LcpResult(lcp, totalComparisons, steps);
+<span class="ln"> 92</span>     }
+<span class="ln"> 93</span> }</pre><div class="explain"><span class="lines">lines 91–93</span> Package the three results into one object and hand them back. The closing braces end the method and the class.</div></div>
+<h2 class="file">src/kasai/core/SuffixArrayBuilder.java</h2>
+<div class="oneline"><b>In one line:</b> Sorts all suffixes using prefix doubling and returns their start positions (the suffix array).</div>
+<p>Read Part A §8 first; it traces this exact code on "banana".</p>
+<div class="chunk"><pre class="code"><span class="ln">  1</span> package kasai.core;
+<span class="ln">  2</span> 
+<span class="ln">  3</span> import java.util.Arrays;
+<span class="ln">  4</span> import java.util.Comparator;</pre><div class="explain"><span class="lines">lines 1–4</span> Package line and imports: <code>Arrays</code> (has <code>sort</code>) and <code>Comparator</code> (an object that says which of two things comes first).</div></div>
+<div class="chunk"><pre class="code"><span class="ln">  6</span> /**
+<span class="ln">  7</span>  * Builds the SUFFIX ARRAY of a text using PREFIX DOUBLING (Manber-Myers idea).
+<span class="ln">  8</span>  *
+<span class="ln">  9</span>  * Suffix array = the start positions of all suffixes, listed in lexicographic (dictionary) order.
+<span class="ln"> 10</span>  *
+<span class="ln"> 11</span>  *   text = &quot;banana&quot;            suffixes sorted         suffix array
+<span class="ln"> 12</span>  *   0 banana                   5  a                     [5, 3, 1, 0, 4, 2]
+<span class="ln"> 13</span>  *   1 anana                    3  ana
+<span class="ln"> 14</span>  *   2 nana                     1  anana
+<span class="ln"> 15</span>  *   3 ana                      0  banana
+<span class="ln"> 16</span>  *   4 na                       4  na
+<span class="ln"> 17</span>  *   5 a                        2  nana
+<span class="ln"> 18</span>  *
+<span class="ln"> 19</span>  * Why prefix doubling instead of sorting the suffix strings directly?
+<span class="ln"> 20</span>  *   Sorting real substrings costs O(n) per comparison, O(n^2 log n) in total, and O(n^2) memory.
+<span class="ln"> 21</span>  *   Prefix doubling sorts suffixes by their first 1, 2, 4, 8, ... characters. A suffix&#x27;s first 2k
+<span class="ln"> 22</span>  *   characters are described by TWO numbers we already know from the previous round:
+<span class="ln"> 23</span>  *       (rank of its first k chars, rank of the k chars after that)
+<span class="ln"> 24</span>  *   so every comparison is O(1). After at most log2(n) rounds all suffixes are fully sorted.
+<span class="ln"> 25</span>  *
+<span class="ln"> 26</span>  * Cost: log n rounds x O(n log n) sort = O(n log^2 n) time, O(n) extra memory.
+<span class="ln"> 27</span>  */</pre><div class="explain"><span class="lines">lines 6–27</span> Comment: what a suffix array is (banana example) and <b>why prefix doubling</b>. Sorting the suffix strings directly costs up to n per comparison (O(n² log n)) and O(n²) memory. Doubling compares two small numbers instead, so each comparison is O(1).</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 28</span> public final class SuffixArrayBuilder {
+<span class="ln"> 29</span> 
+<span class="ln"> 30</span>     /** Rank used for &quot;the suffix ended before k more characters&quot;: smaller than every real rank. */
+<span class="ln"> 31</span>     private static final int ENDED = -1;
+<span class="ln"> 32</span> 
+<span class="ln"> 33</span>     private SuffixArrayBuilder() { }</pre><div class="explain"><span class="lines">lines 28–33</span> Class declaration, then the constant <code>ENDED = -1</code>. <b>static final</b> = one shared value that never changes (a constant).<br>Why −1? Every real rank is ≥ 0 (character codes, then 0, 1, 2…). So −1 is smaller than all of them, and a suffix that has <b>run out of characters sorts first</b>, exactly like the dictionary: "an" before "ana". This replaces the classic "$" sentinel. Private constructor: utility class, as before.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 35</span>     public static int[] build(String text) {
+<span class="ln"> 36</span>         int n = text.length();
+<span class="ln"> 37</span>         if (n == 0) {
+<span class="ln"> 38</span>             return new int[0];
+<span class="ln"> 39</span>         }</pre><div class="explain"><span class="lines">lines 35–39</span> Takes the text, returns an <code>int[]</code> (the suffix array). <b>Boundary case:</b> empty text returns an empty array immediately.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 41</span>         // order[r] = start of the suffix at sorted position r (boxed Integer so we can sort with a comparator)
+<span class="ln"> 42</span>         Integer[] order = new Integer[n];
+<span class="ln"> 43</span>         // rank[i]  = rank of suffix i, judged only by its first k characters (equal prefixes -&gt; equal rank)
+<span class="ln"> 44</span>         int[] rank = new int[n];
+<span class="ln"> 45</span>         int[] nextRank = new int[n];</pre><div class="explain"><span class="lines">lines 41–45</span> Three arrays:<br>• <code>order</code>: the suffixes' start positions, which we'll keep re-sorting. It is <code>Integer[]</code> (objects), not <code>int[]</code>, because Java's <code>Arrays.sort</code> with a custom Comparator only works on object arrays.<br>• <code>rank[i]</code>: suffix i's group number, judged by its first k characters. Equal beginnings get equal ranks.<br>• <code>nextRank</code>: scratch space for the new ranks, so we don't overwrite <code>rank</code> while still reading it.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 47</span>         // Round 0: judge suffixes by their first character only.
+<span class="ln"> 48</span>         for (int i = 0; i &lt; n; i++) {
+<span class="ln"> 49</span>             order[i] = i;
+<span class="ln"> 50</span>             rank[i] = text.charAt(i);
+<span class="ln"> 51</span>         }</pre><div class="explain"><span class="lines">lines 47–51</span> Start: <code>order</code> = 0, 1, 2, … (unsorted). <code>rank[i] = text.charAt(i)</code>: a <code>char</code> automatically becomes its number code ('a' = 97, 'b' = 98, 'n' = 110). So the first ranks simply mean "sorted by the first character".</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 53</span>         for (int k = 1; ; k *= 2) {
+<span class="ln"> 54</span>             Comparator&lt;Integer&gt; byFirst2kChars = compareByFirst2kChars(rank, k, n);
+<span class="ln"> 55</span>             Arrays.sort(order, byFirst2kChars);</pre><div class="explain"><span class="lines">lines 53–55</span> The doubling loop: k = 1, 2, 4, 8, … It has no stop condition between the semicolons; it stops at a <code>break</code> inside.<br>At the start of a round, rank describes the first <b>k</b> characters. The comparator looks at the pair (rank[i], rank[i+k]) = (first k chars, next k chars), which describes the first <b>2k</b> characters. <code>Arrays.sort</code> sorts <code>order</code> by that rule (O(n log n)).</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 57</span>             // Re-number: suffixes with identical first 2k characters share a rank.
+<span class="ln"> 58</span>             nextRank[order[0]] = 0;
+<span class="ln"> 59</span>             for (int r = 1; r &lt; n; r++) {
+<span class="ln"> 60</span>                 boolean differentFromPrevious = byFirst2kChars.compare(order[r - 1], order[r]) &lt; 0;
+<span class="ln"> 61</span>                 nextRank[order[r]] = nextRank[order[r - 1]] + (differentFromPrevious ? 1 : 0);
+<span class="ln"> 62</span>             }
+<span class="ln"> 63</span>             System.arraycopy(nextRank, 0, rank, 0, n);</pre><div class="explain"><span class="lines">lines 57–63</span> Give out the new ranks by walking the freshly sorted list:<br>• the first suffix gets 0;<br>• each next suffix gets the <b>same</b> rank as the one before if their pairs are equal, otherwise <b>one more</b>.<br>Since the list is sorted, compare() is either 0 (equal) or negative (strictly before), so <code>&lt; 0</code> means "different". <code>System.arraycopy</code> then copies nextRank into rank quickly.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 65</span>             boolean allRanksDistinct = rank[order[n - 1]] == n - 1;
+<span class="ln"> 66</span>             if (allRanksDistinct || k &gt;= n) {
+<span class="ln"> 67</span>                 break;   // every suffix has its own place: sorting is finished
+<span class="ln"> 68</span>             }
+<span class="ln"> 69</span>         }</pre><div class="explain"><span class="lines">lines 65–69</span> <b>Stop check.</b> Ranks are handed out as 0, 1, 2… without gaps, so if the last one is n−1, all n suffixes have different ranks and the order is final. <code>k &gt;= n</code> is a safety stop: 2k ≥ 2n characters is longer than any suffix. <i>banana</i> stops after k = 2 (two rounds).</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 71</span>         int[] suffixArray = new int[n];
+<span class="ln"> 72</span>         for (int r = 0; r &lt; n; r++) {
+<span class="ln"> 73</span>             suffixArray[r] = order[r];
+<span class="ln"> 74</span>         }
+<span class="ln"> 75</span>         return suffixArray;
+<span class="ln"> 76</span>     }</pre><div class="explain"><span class="lines">lines 71–76</span> Copy the sorted <code>Integer[]</code> into a plain <code>int[]</code> (Java unboxes each Integer to int) and return it.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 78</span>     /**
+<span class="ln"> 79</span>      * Compares two suffixes by their first 2k characters using the pair
+<span class="ln"> 80</span>      * (rank of first k chars, rank of next k chars). A suffix that runs out of characters
+<span class="ln"> 81</span>      * gets ENDED for its second half, so a shorter suffix sorts before a longer one with the same start
+<span class="ln"> 82</span>      * (&quot;an&quot; &lt; &quot;ana&quot;), exactly like dictionary order.
+<span class="ln"> 83</span>      */</pre><div class="explain"><span class="lines">lines 78–83</span> Comment for the comparator: compare by the first half, and if that ties, by the second half. ENDED makes the shorter suffix come first.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 84</span>     private static Comparator&lt;Integer&gt; compareByFirst2kChars(final int[] rank, final int k, final int n) {
+<span class="ln"> 85</span>         return new Comparator&lt;Integer&gt;() {
+<span class="ln"> 86</span>             @Override
+<span class="ln"> 87</span>             public int compare(Integer a, Integer b) {
+<span class="ln"> 88</span>                 if (rank[a] != rank[b]) {
+<span class="ln"> 89</span>                     return Integer.compare(rank[a], rank[b]);
+<span class="ln"> 90</span>                 }
+<span class="ln"> 91</span>                 int secondHalfA = a + k &lt; n ? rank[a + k] : ENDED;
+<span class="ln"> 92</span>                 int secondHalfB = b + k &lt; n ? rank[b + k] : ENDED;
+<span class="ln"> 93</span>                 return Integer.compare(secondHalfA, secondHalfB);
+<span class="ln"> 94</span>             }
+<span class="ln"> 95</span>         };
+<span class="ln"> 96</span>     }
+<span class="ln"> 97</span> }</pre><div class="explain"><span class="lines">lines 84–97</span> Builds the comparison rule. <code>new Comparator&lt;Integer&gt;() { … }</code> is an <b>anonymous class</b>: a one-off class written in place. Its <code>compare(a, b)</code> must return a <b>negative</b> number if a comes first, <b>0</b> if they are equal, or <b>positive</b> if b comes first.<br>1. First halves differ? Decide by <code>rank[a]</code> vs <code>rank[b]</code>.<br>2. Tied? Decide by the second halves <code>rank[a+k]</code> vs <code>rank[b+k]</code>, using ENDED if the suffix is too short.<br><code>Integer.compare</code> is used instead of subtraction (safer: no overflow). The <code>final</code> parameters are required because the anonymous class uses them (a Java 8 rule).</div></div>
+<h2 class="file">src/kasai/core/RankArrayBuilder.java</h2>
+<div class="oneline"><b>In one line:</b> Turns the suffix array around: rank[SA[r]] = r.</div>
+<p>Three lines of real logic. It is the 'reverse phone book' of the suffix array.</p>
+<div class="chunk"><pre class="code"><span class="ln">  1</span> package kasai.core;</pre><div class="explain"><span class="lines">line 1</span> Package line.</div></div>
+<div class="chunk"><pre class="code"><span class="ln">  3</span> /**
+<span class="ln">  4</span>  * Builds the RANK ARRAY (also called the inverse suffix array).
+<span class="ln">  5</span>  *
+<span class="ln">  6</span>  *   suffixArray answers: &quot;which suffix is r-th in sorted order?&quot;   SA[r]   = text position
+<span class="ln">  7</span>  *   rankArray   answers: &quot;where is the suffix starting at i?&quot;      rank[i] = sorted position
+<span class="ln">  8</span>  *
+<span class="ln">  9</span>  *   text = &quot;banana&quot;
+<span class="ln"> 10</span>  *   position i : 0  1  2  3  4  5
+<span class="ln"> 11</span>  *   rank[i]    : 3  2  5  1  4  0      because SA = [5, 3, 1, 0, 4, 2]  (e.g. SA[3] = 0  -&gt;  rank[0] = 3)
+<span class="ln"> 12</span>  *
+<span class="ln"> 13</span>  * Kasai needs this because it walks the text left to right (i = 0, 1, 2, ...) and for each i
+<span class="ln"> 14</span>  * must jump straight to that suffix&#x27;s place in sorted order to find its neighbour SA[rank[i] - 1].
+<span class="ln"> 15</span>  *
+<span class="ln"> 16</span>  * Cost: one pass, O(n) time, O(n) memory.
+<span class="ln"> 17</span>  */</pre><div class="explain"><span class="lines">lines 3–17</span> Comment: SA answers "<i>who</i> is r-th?", rank answers "<i>where</i> is suffix i?". Banana: SA[3] = 0, so rank[0] = 3. Kasai needs it to jump from text position i to its sorted neighbour in one step.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 18</span> public final class RankArrayBuilder {
+<span class="ln"> 19</span> 
+<span class="ln"> 20</span>     private RankArrayBuilder() { }</pre><div class="explain"><span class="lines">lines 18–20</span> Utility class with a private constructor.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 22</span>     public static int[] build(int[] suffixArray) {
+<span class="ln"> 23</span>         int[] rank = new int[suffixArray.length];
+<span class="ln"> 24</span>         for (int sortedPosition = 0; sortedPosition &lt; suffixArray.length; sortedPosition++) {
+<span class="ln"> 25</span>             int textPosition = suffixArray[sortedPosition];
+<span class="ln"> 26</span>             rank[textPosition] = sortedPosition;
+<span class="ln"> 27</span>         }
+<span class="ln"> 28</span>         return rank;
+<span class="ln"> 29</span>     }
+<span class="ln"> 30</span> }</pre><div class="explain"><span class="lines">lines 22–30</span> Make an array the same size. For every sorted position r, the suffix there starts at <code>textPosition = SA[r]</code>, so write <code>rank[textPosition] = r</code>. One pass: <b>O(n)</b>.<br><i>banana:</i> SA = [5,3,1,0,4,2] gives rank[5]=0, rank[3]=1, rank[1]=2, rank[0]=3, rank[4]=4, rank[2]=5, so rank = [3,2,5,1,4,0].</div></div>
+<h2 class="file">src/kasai/core/NaiveLcpBuilder.java</h2>
+<div class="oneline"><b>In one line:</b> The straightforward O(n²) LCP method, kept only to compare with Kasai.</div>
+<p>Notice how similar it looks to Kasai. The <b>one</b> difference is that it restarts at 0 every time.</p>
+<div class="chunk"><pre class="code"><span class="ln">  1</span> package kasai.core;
+<span class="ln">  2</span> 
+<span class="ln">  3</span> import kasai.model.LcpResult;</pre><div class="explain"><span class="lines">lines 1–3</span> Package line and import of <code>LcpResult</code>.</div></div>
+<div class="chunk"><pre class="code"><span class="ln">  5</span> /**
+<span class="ln">  6</span>  * The STRAIGHTFORWARD approach, kept only to compare against Kasai (correctness and speed).
+<span class="ln">  7</span>  *
+<span class="ln">  8</span>  * For every adjacent pair in sorted order, compare the two suffixes character by character
+<span class="ln">  9</span>  * starting from 0 - forgetting everything learned from the previous pair.
+<span class="ln"> 10</span>  *
+<span class="ln"> 11</span>  * Worst case: text = &quot;aaaa...a&quot;. Adjacent suffixes share 1, 2, 3, ..., n-1 characters,
+<span class="ln"> 12</span>  * so the total work is 1 + 2 + ... + (n-1) = n(n-1)/2  -&gt;  O(n^2) time.
+<span class="ln"> 13</span>  * Memory: the LCP array, O(n) - same as Kasai.
+<span class="ln"> 14</span>  */</pre><div class="explain"><span class="lines">lines 5–14</span> Comment: compare each sorted neighbour pair from character 0. On "aaaa…a" neighbours share 1, 2, …, n−1 characters, so the total is 1 + 2 + … + (n−1) = <b>n(n−1)/2</b>, which is O(n²).</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 15</span> public final class NaiveLcpBuilder {
+<span class="ln"> 16</span> 
+<span class="ln"> 17</span>     private NaiveLcpBuilder() { }</pre><div class="explain"><span class="lines">lines 15–17</span> Utility class.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 19</span>     public static LcpResult build(String text, int[] suffixArray) {
+<span class="ln"> 20</span>         int n = text.length();
+<span class="ln"> 21</span>         int[] lcp = new int[n];
+<span class="ln"> 22</span>         long totalComparisons = 0;</pre><div class="explain"><span class="lines">lines 19–22</span> Setup: n, an LCP array of zeros, and the comparison counter.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 24</span>         for (int r = 1; r &lt; n; r++) {
+<span class="ln"> 25</span>             int a = suffixArray[r - 1];
+<span class="ln"> 26</span>             int b = suffixArray[r];
+<span class="ln"> 27</span>             int length = 0;
+<span class="ln"> 28</span>             while (a + length &lt; n &amp;&amp; b + length &lt; n) {
+<span class="ln"> 29</span>                 totalComparisons++;
+<span class="ln"> 30</span>                 if (text.charAt(a + length) != text.charAt(b + length)) {
+<span class="ln"> 31</span>                     break;
+<span class="ln"> 32</span>                 }
+<span class="ln"> 33</span>                 length++;
+<span class="ln"> 34</span>             }
+<span class="ln"> 35</span>             lcp[r] = length;
+<span class="ln"> 36</span>         }</pre><div class="explain"><span class="lines">lines 24–36</span> For every sorted position r from 1 (r = 0 has no neighbour): <code>a</code> = the suffix above, <code>b</code> = this suffix. <code>length = 0</code>: <b>always start from zero</b>, which is the waste Kasai avoids. Then the same compare-until-mismatch loop as Kasai. Store <code>lcp[r] = length</code>.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 37</span>         return new LcpResult(lcp, totalComparisons, null);
+<span class="ln"> 38</span>     }
+<span class="ln"> 39</span> }</pre><div class="explain"><span class="lines">lines 37–39</span> Return the result. <code>null</code> for steps, because the naive method has no dry-run table.</div></div>
+<h2 class="file">src/kasai/model/KasaiStep.java</h2>
+<div class="oneline"><b>In one line:</b> One row of the Kasai dry-run (state) table.</div>
+<p>A plain data holder. The program's section 4 prints a list of these.</p>
+<div class="chunk"><pre class="code"><span class="ln">  1</span> package kasai.model;</pre><div class="explain"><span class="lines">line 1</span> This file is in the <code>model</code> package (plain data, no algorithms).</div></div>
+<div class="chunk"><pre class="code"><span class="ln">  3</span> /**
+<span class="ln">  4</span>  * One row of the Kasai &quot;state table&quot;: what the algorithm did for ONE text position.
+<span class="ln">  5</span>  *
+<span class="ln">  6</span>  * Kasai visits the suffixes in TEXT order (position 0, 1, 2, ...), not in sorted order.
+<span class="ln">  7</span>  * For each position it records:
+<span class="ln">  8</span>  *
+<span class="ln">  9</span>  *   textPosition      i      - the suffix text[i..] being processed
+<span class="ln"> 10</span>  *   rank              r      - where that suffix sits in sorted order (rank[i])
+<span class="ln"> 11</span>  *   previousStart     j      - the suffix just before it in sorted order (SA[r-1]), or -1 if r == 0
+<span class="ln"> 12</span>  *   carriedLength     h_in   - characters already known to match, carried over from the previous step
+<span class="ln"> 13</span>  *   lcpLength         h_out  - final common-prefix length found = LCP[r]
+<span class="ln"> 14</span>  *   comparisons              - character comparisons actually done in this step
+<span class="ln"> 15</span>  *
+<span class="ln"> 16</span>  * The rows of these objects together form the &quot;manual dry run&quot; table in the report.
+<span class="ln"> 17</span>  */</pre><div class="explain"><span class="lines">lines 3–17</span> Comment listing the six columns of the state table: i, r, j, h_in, h_out (= LCP[r]) and comparisons.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 18</span> public final class KasaiStep {
+<span class="ln"> 19</span> 
+<span class="ln"> 20</span>     public static final int NO_PREVIOUS_SUFFIX = -1;
+<span class="ln"> 21</span> 
+<span class="ln"> 22</span>     public final int textPosition;
+<span class="ln"> 23</span>     public final int rank;
+<span class="ln"> 24</span>     public final int previousStart;
+<span class="ln"> 25</span>     public final int carriedLength;
+<span class="ln"> 26</span>     public final int lcpLength;
+<span class="ln"> 27</span>     public final int comparisons;</pre><div class="explain"><span class="lines">lines 18–27</span> <code>NO_PREVIOUS_SUFFIX = -1</code> marks "no j" (the r = 0 row).<br>Six <b>public final</b> fields: anyone can read them, but nobody can change them after creation. Such an object is called <b>immutable</b>.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 29</span>     public KasaiStep(int textPosition, int rank, int previousStart,
+<span class="ln"> 30</span>                      int carriedLength, int lcpLength, int comparisons) {
+<span class="ln"> 31</span>         this.textPosition = textPosition;
+<span class="ln"> 32</span>         this.rank = rank;
+<span class="ln"> 33</span>         this.previousStart = previousStart;
+<span class="ln"> 34</span>         this.carriedLength = carriedLength;
+<span class="ln"> 35</span>         this.lcpLength = lcpLength;
+<span class="ln"> 36</span>         this.comparisons = comparisons;
+<span class="ln"> 37</span>     }</pre><div class="explain"><span class="lines">lines 29–37</span> The <b>constructor</b>: runs when you write <code>new KasaiStep(…)</code>. <code>this.rank = rank</code> means "copy the parameter into the object's field of the same name".</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 39</span>     public boolean hasPreviousSuffix() {
+<span class="ln"> 40</span>         return previousStart != NO_PREVIOUS_SUFFIX;
+<span class="ln"> 41</span>     }</pre><div class="explain"><span class="lines">lines 39–41</span> True for every row except the r = 0 row.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 43</span>     /** Short plain-English description of what happened in this step. */
+<span class="ln"> 44</span>     public String explain() {
+<span class="ln"> 45</span>         if (!hasPreviousSuffix()) {
+<span class="ln"> 46</span>             return &quot;first in sorted order: nothing before it, h reset to 0&quot;;
+<span class="ln"> 47</span>         }
+<span class="ln"> 48</span>         int newlyMatched = lcpLength - carriedLength;
+<span class="ln"> 49</span>         String carried = carriedLength &gt; 0
+<span class="ln"> 50</span>                 ? &quot;skipped &quot; + carriedLength + &quot; known char(s), &quot;
+<span class="ln"> 51</span>                 : &quot;&quot;;
+<span class="ln"> 52</span>         String work = comparisons == 0
+<span class="ln"> 53</span>                 ? &quot;a suffix ran out, no comparison needed&quot;
+<span class="ln"> 54</span>                 : &quot;matched &quot; + newlyMatched + &quot; more&quot;;
+<span class="ln"> 55</span>         return carried + work + &quot;, LCP[&quot; + rank + &quot;] = &quot; + lcpLength;
+<span class="ln"> 56</span>     }
+<span class="ln"> 57</span> }</pre><div class="explain"><span class="lines">lines 43–57</span> Builds the "what happened" sentence for the table:<br>• no j: "first in sorted order… h reset to 0";<br>• otherwise: "skipped h_in known char(s)" (if any), then either "a suffix ran out" (0 comparisons) or "matched X more", then "LCP[r] = h". <code>newlyMatched = lcpLength − carriedLength</code> = characters found in <i>this</i> step.</div></div>
+<h2 class="file">src/kasai/model/LcpResult.java</h2>
+<div class="oneline"><b>In one line:</b> The 'answer box' both LCP methods return.</div>
+<div class="chunk"><pre class="code"><span class="ln">  1</span> package kasai.model;
+<span class="ln">  2</span> 
+<span class="ln">  3</span> import java.util.Collections;
+<span class="ln">  4</span> import java.util.List;</pre><div class="explain"><span class="lines">lines 1–4</span> Package line and imports (<code>Collections</code> helpers, <code>List</code>).</div></div>
+<div class="chunk"><pre class="code"><span class="ln">  6</span> /**
+<span class="ln">  7</span>  * What an LCP algorithm returns: the LCP array plus how much work it did.
+<span class="ln">  8</span>  *
+<span class="ln">  9</span>  * LCP array convention used everywhere in this project:
+<span class="ln"> 10</span>  *   lcp[r] = length of the longest common prefix of the suffixes at sorted positions r-1 and r
+<span class="ln"> 11</span>  *   lcp[0] = 0 by definition (the first suffix in sorted order has no neighbour above it)
+<span class="ln"> 12</span>  */</pre><div class="explain"><span class="lines">lines 6–12</span> Comment fixing the <b>convention</b> used everywhere: <code>lcp[r]</code> = common prefix of sorted positions r−1 and r; <code>lcp[0] = 0</code>.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 13</span> public final class LcpResult {
+<span class="ln"> 14</span> 
+<span class="ln"> 15</span>     public final int[] lcp;
+<span class="ln"> 16</span>     /** Total character comparisons made (used to compare Kasai with the naive approach). */
+<span class="ln"> 17</span>     public final long characterComparisons;
+<span class="ln"> 18</span>     /** Kasai&#x27;s step-by-step state table; empty when steps were not recorded. */
+<span class="ln"> 19</span>     public final List&lt;KasaiStep&gt; steps;
+<span class="ln"> 20</span> 
+<span class="ln"> 21</span>     public LcpResult(int[] lcp, long characterComparisons, List&lt;KasaiStep&gt; steps) {
+<span class="ln"> 22</span>         this.lcp = lcp;
+<span class="ln"> 23</span>         this.characterComparisons = characterComparisons;
+<span class="ln"> 24</span>         this.steps = steps == null ? Collections.&lt;KasaiStep&gt;emptyList() : Collections.unmodifiableList(steps);
+<span class="ln"> 25</span>     }
+<span class="ln"> 26</span> }</pre><div class="explain"><span class="lines">lines 13–26</span> Three read-only fields: the array, the comparison count, and the steps.<br>Constructor: if steps is null (naive, or Kasai without recording), store an <b>empty list</b> so other code never has to check for null. Otherwise wrap it as <b>unmodifiable</b>, so no one can accidentally change the table later.</div></div>
+<h2 class="file">src/kasai/model/SuffixAnalysis.java</h2>
+<div class="oneline"><b>In one line:</b> Runs the whole pipeline for one text and keeps every result.</div>
+<p><code>SuffixAnalysis.of("banana")</code> is the one call that does everything.</p>
+<div class="chunk"><pre class="code"><span class="ln">  1</span> package kasai.model;
+<span class="ln">  2</span> 
+<span class="ln">  3</span> import kasai.core.KasaiLcpBuilder;
+<span class="ln">  4</span> import kasai.core.NaiveLcpBuilder;
+<span class="ln">  5</span> import kasai.core.RankArrayBuilder;
+<span class="ln">  6</span> import kasai.core.SuffixArrayBuilder;</pre><div class="explain"><span class="lines">lines 1–6</span> Imports the four algorithm classes from <code>core</code>.</div></div>
+<div class="chunk"><pre class="code"><span class="ln">  8</span> /**
+<span class="ln">  9</span>  * Everything we know about one input text, computed once and then printed / verified.
+<span class="ln"> 10</span>  *
+<span class="ln"> 11</span>  * The three arrays the case study asks for:
+<span class="ln"> 12</span>  *
+<span class="ln"> 13</span>  *   suffixArray[r] = start position of the r-th smallest suffix   (sorted order -&gt; text position)
+<span class="ln"> 14</span>  *   rankArray[i]   = sorted position of the suffix starting at i  (text position -&gt; sorted order)
+<span class="ln"> 15</span>  *   lcpArray[r]    = common-prefix length of sorted suffixes r-1 and r
+<span class="ln"> 16</span>  *
+<span class="ln"> 17</span>  * suffixArray and rankArray are inverses of each other:
+<span class="ln"> 18</span>  *   rankArray[suffixArray[r]] == r   and   suffixArray[rankArray[i]] == i
+<span class="ln"> 19</span>  */</pre><div class="explain"><span class="lines">lines 8–19</span> Comment: the three required arrays and the fact that SA and rank are <b>inverses</b>: rank[SA[r]] = r and SA[rank[i]] = i.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 20</span> public final class SuffixAnalysis {
+<span class="ln"> 21</span> 
+<span class="ln"> 22</span>     public final String text;
+<span class="ln"> 23</span>     public final int[] suffixArray;
+<span class="ln"> 24</span>     public final int[] rankArray;
+<span class="ln"> 25</span>     public final LcpResult kasai;
+<span class="ln"> 26</span>     public final LcpResult naive;
+<span class="ln"> 27</span> 
+<span class="ln"> 28</span>     private SuffixAnalysis(String text, int[] suffixArray, int[] rankArray, LcpResult kasai, LcpResult naive) {
+<span class="ln"> 29</span>         this.text = text;
+<span class="ln"> 30</span>         this.suffixArray = suffixArray;
+<span class="ln"> 31</span>         this.rankArray = rankArray;
+<span class="ln"> 32</span>         this.kasai = kasai;
+<span class="ln"> 33</span>         this.naive = naive;
+<span class="ln"> 34</span>     }</pre><div class="explain"><span class="lines">lines 20–34</span> Fields: the text, both arrays, and the two LCP results (Kasai and naive). The constructor is <b>private</b>, so the only way to make one is through <code>of(...)</code>.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 36</span>     /** Runs the full pipeline: suffix array -&gt; rank array -&gt; LCP (Kasai, with dry-run steps) -&gt; LCP (naive). */
+<span class="ln"> 37</span>     public static SuffixAnalysis of(String text) {
+<span class="ln"> 38</span>         int[] suffixArray = SuffixArrayBuilder.build(text);
+<span class="ln"> 39</span>         int[] rankArray = RankArrayBuilder.build(suffixArray);
+<span class="ln"> 40</span>         LcpResult kasai = KasaiLcpBuilder.build(text, suffixArray, rankArray, true);
+<span class="ln"> 41</span>         LcpResult naive = NaiveLcpBuilder.build(text, suffixArray);
+<span class="ln"> 42</span>         return new SuffixAnalysis(text, suffixArray, rankArray, kasai, naive);
+<span class="ln"> 43</span>     }</pre><div class="explain"><span class="lines">lines 36–43</span> <b>The pipeline</b>, a <i>static factory method</i>: build the SA, then rank from SA, then Kasai (with steps), then naive (for comparison), then wrap it all up. The order matters: each step needs the previous one.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 45</span>     public int length() {
+<span class="ln"> 46</span>         return text.length();
+<span class="ln"> 47</span>     }
+<span class="ln"> 48</span> 
+<span class="ln"> 49</span>     public int[] lcpArray() {
+<span class="ln"> 50</span>         return kasai.lcp;
+<span class="ln"> 51</span>     }</pre><div class="explain"><span class="lines">lines 45–51</span> Small helpers: the text length, and the LCP array (Kasai's).</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 53</span>     /** The suffix that sits at sorted position r. */
+<span class="ln"> 54</span>     public String suffixAtSortedPosition(int r) {
+<span class="ln"> 55</span>         return text.substring(suffixArray[r]);
+<span class="ln"> 56</span>     }</pre><div class="explain"><span class="lines">lines 53–56</span> <code>text.substring(SA[r])</code> = the actual suffix text at sorted position r (from that start to the end).</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 58</span>     /** Sorted position of the adjacent pair with the largest LCP (-1 if the text has fewer than 2 characters). */
+<span class="ln"> 59</span>     public int sortedPositionOfLongestLcp() {
+<span class="ln"> 60</span>         int best = -1;
+<span class="ln"> 61</span>         for (int r = 1; r &lt; length(); r++) {
+<span class="ln"> 62</span>             if (best == -1 || kasai.lcp[r] &gt; kasai.lcp[best]) {
+<span class="ln"> 63</span>                 best = r;
+<span class="ln"> 64</span>             }
+<span class="ln"> 65</span>         }
+<span class="ln"> 66</span>         return best;
+<span class="ln"> 67</span>     }</pre><div class="explain"><span class="lines">lines 58–67</span> Finds the r with the biggest LCP value (scan r = 1 … n−1, keep the best). Returns −1 when n &lt; 2 (there are no pairs).</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 69</span>     /**
+<span class="ln"> 70</span>      * Longest substring that appears at least twice in the text.
+<span class="ln"> 71</span>      * It is always the common prefix of the adjacent pair with the largest LCP value.
+<span class="ln"> 72</span>      */
+<span class="ln"> 73</span>     public String longestRepeatedSubstring() {
+<span class="ln"> 74</span>         int r = sortedPositionOfLongestLcp();
+<span class="ln"> 75</span>         if (r == -1 || kasai.lcp[r] == 0) {
+<span class="ln"> 76</span>             return &quot;&quot;;
+<span class="ln"> 77</span>         }
+<span class="ln"> 78</span>         int start = suffixArray[r];
+<span class="ln"> 79</span>         return text.substring(start, start + kasai.lcp[r]);
+<span class="ln"> 80</span>     }
+<span class="ln"> 81</span> }</pre><div class="explain"><span class="lines">lines 69–81</span> <b>Longest repeated substring</b> = the common prefix at that best r. Why does this work? A piece of text that appears twice is a common prefix of two suffixes, and the suffixes sharing the most are always <b>neighbours</b> in sorted order. So the biggest LCP value gives the answer. <code>substring(start, start + lcp[r])</code> cuts it out. If the best is 0, nothing repeats, so it returns "".</div></div>
+<h2 class="file">src/kasai/verify/AdjacentPairVerifier.java</h2>
+<div class="oneline"><b>In one line:</b> Checks chosen sorted neighbour pairs using plain String operations, so it doesn't trust Kasai.</div>
+<p>This answers the objective <i>"verify selected adjacent suffix pairs"</i>.</p>
+<div class="chunk"><pre class="code"><span class="ln">  1</span> package kasai.verify;
+<span class="ln">  2</span> 
+<span class="ln">  3</span> import java.util.ArrayList;
+<span class="ln">  4</span> import java.util.List;
+<span class="ln">  5</span> 
+<span class="ln">  6</span> import kasai.model.SuffixAnalysis;</pre><div class="explain"><span class="lines">lines 1–6</span> Package and imports.</div></div>
+<div class="chunk"><pre class="code"><span class="ln">  8</span> /**
+<span class="ln">  9</span>  * Verifies selected ADJACENT SUFFIX PAIRS (sorted positions r-1 and r) independently of Kasai.
+<span class="ln"> 10</span>  *
+<span class="ln"> 11</span>  * For a pair it checks two things using plain Java String operations, not the arrays we built:
+<span class="ln"> 12</span>  *   1. ORDER:  suffix(r-1) really comes before suffix(r) in dictionary order (String.compareTo &lt; 0)
+<span class="ln"> 13</span>  *   2. LCP:    counting the common prefix directly gives exactly the value Kasai stored in LCP[r]
+<span class="ln"> 14</span>  *
+<span class="ln"> 15</span>  * If both hold for the pairs we check (or for all pairs), the output can be trusted.
+<span class="ln"> 16</span>  */</pre><div class="explain"><span class="lines">lines 8–16</span> Comment: two checks per pair. <b>Order</b>: <code>upper.compareTo(lower) &lt; 0</code>. <b>LCP</b>: counting directly equals LCP[r].</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 17</span> public final class AdjacentPairVerifier {
+<span class="ln"> 18</span> 
+<span class="ln"> 19</span>     private AdjacentPairVerifier() { }</pre><div class="explain"><span class="lines">lines 17–19</span> Utility class.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 21</span>     /** The outcome of checking one adjacent pair. */
+<span class="ln"> 22</span>     public static final class PairCheck {
+<span class="ln"> 23</span>         public final int sortedPosition;     // r: the pair is (r-1, r)
+<span class="ln"> 24</span>         public final String upperSuffix;     // suffix at sorted position r-1
+<span class="ln"> 25</span>         public final String lowerSuffix;     // suffix at sorted position r
+<span class="ln"> 26</span>         public final int kasaiLcp;           // value from the LCP array
+<span class="ln"> 27</span>         public final int directLcp;          // value counted directly here
+<span class="ln"> 28</span>         public final boolean orderCorrect;
+<span class="ln"> 29</span> 
+<span class="ln"> 30</span>         PairCheck(int sortedPosition, String upperSuffix, String lowerSuffix,
+<span class="ln"> 31</span>                   int kasaiLcp, int directLcp, boolean orderCorrect) {
+<span class="ln"> 32</span>             this.sortedPosition = sortedPosition;
+<span class="ln"> 33</span>             this.upperSuffix = upperSuffix;
+<span class="ln"> 34</span>             this.lowerSuffix = lowerSuffix;
+<span class="ln"> 35</span>             this.kasaiLcp = kasaiLcp;
+<span class="ln"> 36</span>             this.directLcp = directLcp;
+<span class="ln"> 37</span>             this.orderCorrect = orderCorrect;
+<span class="ln"> 38</span>         }</pre><div class="explain"><span class="lines">lines 21–38</span> <b>PairCheck</b> is a <i>nested static class</i>, a small class inside another, used for one pair's result: the position r, both suffix strings, Kasai's value, the directly counted value, and whether the order was right.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 40</span>         public boolean passed() {
+<span class="ln"> 41</span>             return orderCorrect &amp;&amp; kasaiLcp == directLcp;
+<span class="ln"> 42</span>         }
+<span class="ln"> 43</span> 
+<span class="ln"> 44</span>         public String commonPrefix() {
+<span class="ln"> 45</span>             return upperSuffix.substring(0, directLcp);
+<span class="ln"> 46</span>         }
+<span class="ln"> 47</span>     }</pre><div class="explain"><span class="lines">lines 40–47</span> A pair passes only if the order is right <b>and</b> the two counts agree. <code>commonPrefix()</code> returns the shared text itself, for printing.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 49</span>     /** Checks one pair. sortedPosition must be between 1 and n-1. */
+<span class="ln"> 50</span>     public static PairCheck check(SuffixAnalysis analysis, int sortedPosition) {
+<span class="ln"> 51</span>         String upper = analysis.suffixAtSortedPosition(sortedPosition - 1);
+<span class="ln"> 52</span>         String lower = analysis.suffixAtSortedPosition(sortedPosition);
+<span class="ln"> 53</span>         int direct = countCommonPrefix(upper, lower);
+<span class="ln"> 54</span>         boolean orderCorrect = upper.compareTo(lower) &lt; 0;
+<span class="ln"> 55</span>         return new PairCheck(sortedPosition, upper, lower, analysis.lcpArray()[sortedPosition], direct, orderCorrect);
+<span class="ln"> 56</span>     }</pre><div class="explain"><span class="lines">lines 49–56</span> Gets the two suffix strings at r−1 and r, counts their common prefix <b>itself</b> (<code>countCommonPrefix</code>), checks order with Java's own <code>compareTo</code>, and records Kasai's value next to it. It uses the SA only to know <i>which</i> two suffixes to look at. Their order and shared length are checked independently, so a wrong SA order or a wrong LCP both show up as FAIL.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 58</span>     /** Checks the given sorted positions (each one means the pair r-1, r). Invalid positions are skipped. */
+<span class="ln"> 59</span>     public static List&lt;PairCheck&gt; check(SuffixAnalysis analysis, List&lt;Integer&gt; sortedPositions) {
+<span class="ln"> 60</span>         List&lt;PairCheck&gt; results = new ArrayList&lt;PairCheck&gt;();
+<span class="ln"> 61</span>         for (int r : sortedPositions) {
+<span class="ln"> 62</span>             if (r &gt;= 1 &amp;&amp; r &lt; analysis.length()) {
+<span class="ln"> 63</span>                 results.add(check(analysis, r));
+<span class="ln"> 64</span>             }
+<span class="ln"> 65</span>         }
+<span class="ln"> 66</span>         return results;
+<span class="ln"> 67</span>     }</pre><div class="explain"><span class="lines">lines 58–67</span> Same check for a list of positions. Invalid ones (outside 1…n−1) are skipped. <code>for (int r : list)</code> is the "for each" loop.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 69</span>     /** Checks every adjacent pair 1..n-1. */
+<span class="ln"> 70</span>     public static List&lt;PairCheck&gt; checkAll(SuffixAnalysis analysis) {
+<span class="ln"> 71</span>         List&lt;Integer&gt; all = new ArrayList&lt;Integer&gt;();
+<span class="ln"> 72</span>         for (int r = 1; r &lt; analysis.length(); r++) {
+<span class="ln"> 73</span>             all.add(r);
+<span class="ln"> 74</span>         }
+<span class="ln"> 75</span>         return check(analysis, all);
+<span class="ln"> 76</span>     }</pre><div class="explain"><span class="lines">lines 69–76</span> Builds the list 1…n−1 and checks them all (used for "all" and in the tests).</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 78</span>     /**
+<span class="ln"> 79</span>      * A useful default selection when the user does not choose pairs:
+<span class="ln"> 80</span>      * the first pair, a middle pair, the last pair and the pair with the longest LCP.
+<span class="ln"> 81</span>      */
+<span class="ln"> 82</span>     public static List&lt;Integer&gt; defaultSelection(SuffixAnalysis analysis) {
+<span class="ln"> 83</span>         List&lt;Integer&gt; picks = new ArrayList&lt;Integer&gt;();
+<span class="ln"> 84</span>         int n = analysis.length();
+<span class="ln"> 85</span>         if (n &lt; 2) {
+<span class="ln"> 86</span>             return picks;   // a text with fewer than 2 characters has no adjacent pairs
+<span class="ln"> 87</span>         }
+<span class="ln"> 88</span>         addIfNew(picks, 1);
+<span class="ln"> 89</span>         addIfNew(picks, Math.max(1, n / 2));
+<span class="ln"> 90</span>         addIfNew(picks, n - 1);
+<span class="ln"> 91</span>         addIfNew(picks, analysis.sortedPositionOfLongestLcp());
+<span class="ln"> 92</span>         return picks;
+<span class="ln"> 93</span>     }</pre><div class="explain"><span class="lines">lines 78–93</span> <b>Default selection</b> when the user just presses Enter: first pair (1), middle (n/2), last (n−1) and the longest-LCP pair. With n &lt; 2 there are no pairs, so it returns an empty list (boundary case).</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 95</span>     private static void addIfNew(List&lt;Integer&gt; list, int value) {
+<span class="ln"> 96</span>         if (!list.contains(value)) {
+<span class="ln"> 97</span>             list.add(value);
+<span class="ln"> 98</span>         }
+<span class="ln"> 99</span>     }</pre><div class="explain"><span class="lines">lines 95–99</span> Adds a number only if it isn't already in the list (avoids checking a pair twice).</div></div>
+<div class="chunk"><pre class="code"><span class="ln">101</span>     /** Character-by-character common prefix length (the &quot;ground truth&quot;). */
+<span class="ln">102</span>     static int countCommonPrefix(String a, String b) {
+<span class="ln">103</span>         int length = 0;
+<span class="ln">104</span>         while (length &lt; a.length() &amp;&amp; length &lt; b.length() &amp;&amp; a.charAt(length) == b.charAt(length)) {
+<span class="ln">105</span>             length++;
+<span class="ln">106</span>         }
+<span class="ln">107</span>         return length;
+<span class="ln">108</span>     }
+<span class="ln">109</span> }</pre><div class="explain"><span class="lines">lines 101–109</span> The <b>ground truth</b>: count equal characters from the start until one string ends or a character differs. Short, simple, and clearly correct.</div></div>
+<h2 class="file">src/kasai/Main.java</h2>
+<div class="oneline"><b>In one line:</b> The program's front door: the menu and the command-line options.</div>
+<p>Nothing algorithmic here; it decides <i>what</i> to run.</p>
+<div class="chunk"><pre class="code"><span class="ln">  1</span> package kasai;
+<span class="ln">  2</span> 
+<span class="ln">  3</span> import java.util.ArrayList;
+<span class="ln">  4</span> import java.util.Arrays;
+<span class="ln">  5</span> import java.util.List;
+<span class="ln">  6</span> import java.util.Scanner;
+<span class="ln">  7</span> 
+<span class="ln">  8</span> import kasai.bench.ComplexityBenchmark;
+<span class="ln">  9</span> import kasai.model.SuffixAnalysis;
+<span class="ln"> 10</span> import kasai.report.ConsoleReport;
+<span class="ln"> 11</span> import kasai.verify.AdjacentPairVerifier;</pre><div class="explain"><span class="lines">lines 1–11</span> Imports: lists, <code>Arrays</code>, <code>Scanner</code> (reads keyboard input), and our own classes.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 13</span> /**
+<span class="ln"> 14</span>  * Suffix Similarity Report - console program (Case Study 89, Kasai LCP).
+<span class="ln"> 15</span>  *
+<span class="ln"> 16</span>  * How to use it:
+<span class="ln"> 17</span>  *   java -cp out kasai.Main                    interactive menu
+<span class="ln"> 18</span>  *   java -cp out kasai.Main --text banana      analyse one text and exit
+<span class="ln"> 19</span>  *   java -cp out kasai.Main --examples         run the built-in test cases (normal + boundary)
+<span class="ln"> 20</span>  *   java -cp out kasai.Main --bench            Kasai vs naive benchmark
+<span class="ln"> 21</span>  *   java -cp out kasai.Main --json banana      arrays as JSON (used to check the web demo matches)
+<span class="ln"> 22</span>  *
+<span class="ln"> 23</span>  * Pipeline for every text:
+<span class="ln"> 24</span>  *   text -&gt; suffix array (prefix doubling) -&gt; rank array (inverse) -&gt; LCP array (Kasai)
+<span class="ln"> 25</span>  *        -&gt; independent verification of selected adjacent pairs -&gt; report
+<span class="ln"> 26</span>  */</pre><div class="explain"><span class="lines">lines 13–26</span> Comment: how to run the program, and the pipeline in one picture.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 27</span> public final class Main {
+<span class="ln"> 28</span> 
+<span class="ln"> 29</span>     /** Built-in examples: {text, why it is included}. */
+<span class="ln"> 30</span>     private static final String[][] EXAMPLES = {
+<span class="ln"> 31</span>             {&quot;banana&quot;,      &quot;Normal case: the classic textbook example (used for the manual dry run)&quot;},
+<span class="ln"> 32</span>             {&quot;mississippi&quot;, &quot;Normal case: many repeats, longest repeated substring \&quot;issi\&quot;&quot;},
+<span class="ln"> 33</span>             {&quot;a&quot;,           &quot;Boundary case: single character, no adjacent pairs&quot;},
+<span class="ln"> 34</span>             {&quot;aaaaa&quot;,       &quot;Boundary case: all characters equal (worst case for the naive method)&quot;},
+<span class="ln"> 35</span>             {&quot;abcde&quot;,       &quot;Boundary case: all characters different, every LCP is 0&quot;},
+<span class="ln"> 36</span>             {&quot;&quot;,            &quot;Boundary case: empty text&quot;},
+<span class="ln"> 37</span>     };
+<span class="ln"> 38</span> 
+<span class="ln"> 39</span>     private Main() { }</pre><div class="explain"><span class="lines">lines 27–39</span> <b>EXAMPLES</b> is a 2-D array: each row is {text, reason}. These are the 6 built-in normal and boundary cases that <code>--examples</code> runs.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 41</span>     public static void main(String[] args) {
+<span class="ln"> 42</span>         if (args.length == 0) {
+<span class="ln"> 43</span>             runInteractiveMenu();
+<span class="ln"> 44</span>             return;
+<span class="ln"> 45</span>         }
+<span class="ln"> 46</span>         String mode = args[0];
+<span class="ln"> 47</span>         String text = joinFrom(args, 1);
+<span class="ln"> 48</span>         if (mode.equals(&quot;--text&quot;)) {
+<span class="ln"> 49</span>             analyseAndPrint(text, null);
+<span class="ln"> 50</span>         } else if (mode.equals(&quot;--examples&quot;)) {
+<span class="ln"> 51</span>             runExamples();
+<span class="ln"> 52</span>         } else if (mode.equals(&quot;--bench&quot;)) {
+<span class="ln"> 53</span>             ComplexityBenchmark.run();
+<span class="ln"> 54</span>         } else if (mode.equals(&quot;--json&quot;)) {
+<span class="ln"> 55</span>             printJson(SuffixAnalysis.of(text));
+<span class="ln"> 56</span>         } else if (mode.equals(&quot;--help&quot;)) {
+<span class="ln"> 57</span>             printHelp();
+<span class="ln"> 58</span>         } else {
+<span class="ln"> 59</span>             analyseAndPrint(joinFrom(args, 0), null);   // plain words: treat them as the text
+<span class="ln"> 60</span>         }
+<span class="ln"> 61</span>     }</pre><div class="explain"><span class="lines">lines 41–61</span> <b>main</b> is where every Java program starts. <code>args</code> holds the words typed after the command.<br>• No words: open the menu.<br>• Otherwise the first word is the <b>mode</b> and the rest is joined into the text (so <code>--text to be</code> gives "to be").<br>• <code>--text</code>, <code>--examples</code>, <code>--bench</code>, <code>--json</code> (used by the web checker) and <code>--help</code> each call one method.<br>• Anything else: treat all the words as the text.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 63</span>     // ---------------------------------------------------------------------------- interactive menu
+<span class="ln"> 64</span>     private static void runInteractiveMenu() {
+<span class="ln"> 65</span>         Scanner input = new Scanner(System.in);
+<span class="ln"> 66</span>         printBanner();
+<span class="ln"> 67</span>         while (true) {
+<span class="ln"> 68</span>             System.out.println(&quot;  1) Analyse a text&quot;);
+<span class="ln"> 69</span>             System.out.println(&quot;  2) Run built-in examples (normal + boundary cases)&quot;);
+<span class="ln"> 70</span>             System.out.println(&quot;  3) Benchmark: Kasai vs naive&quot;);
+<span class="ln"> 71</span>             System.out.println(&quot;  4) Exit&quot;);
+<span class="ln"> 72</span>             String choice = ask(input, &quot;Choose 1-4: &quot;);
+<span class="ln"> 73</span>             if (choice == null || choice.trim().equals(&quot;4&quot;)) {
+<span class="ln"> 74</span>                 System.out.println(&quot;Goodbye.&quot;);
+<span class="ln"> 75</span>                 return;
+<span class="ln"> 76</span>             }
+<span class="ln"> 77</span>             switch (choice.trim()) {
+<span class="ln"> 78</span>                 case &quot;1&quot;:
+<span class="ln"> 79</span>                     String text = ask(input, &quot;Enter the text (spaces allowed, Enter for empty): &quot;);
+<span class="ln"> 80</span>                     if (text == null) {
+<span class="ln"> 81</span>                         return;
+<span class="ln"> 82</span>                     }
+<span class="ln"> 83</span>                     String pairs = ask(input, &quot;Pairs to verify - sorted positions like \&quot;1 3 5\&quot;, \&quot;all\&quot;, or Enter for a default pick: &quot;);
+<span class="ln"> 84</span>                     analyseAndPrint(text, pairs);
+<span class="ln"> 85</span>                     break;
+<span class="ln"> 86</span>                 case &quot;2&quot;:
+<span class="ln"> 87</span>                     runExamples();
+<span class="ln"> 88</span>                     break;
+<span class="ln"> 89</span>                 case &quot;3&quot;:
+<span class="ln"> 90</span>                     ComplexityBenchmark.run();
+<span class="ln"> 91</span>                     break;
+<span class="ln"> 92</span>                 default:
+<span class="ln"> 93</span>                     System.out.println(&quot;  Please type 1, 2, 3 or 4.&quot;);
+<span class="ln"> 94</span>             }
+<span class="ln"> 95</span>         }
+<span class="ln"> 96</span>     }</pre><div class="explain"><span class="lines">lines 63–96</span> <b>The menu.</b> <code>while (true)</code> repeats forever until a <code>return</code>. It prints the 4 options and asks for a choice.<br>• <code>null</code> (input closed) or "4": say Goodbye and stop.<br>• <b>switch</b> on the text: "1" asks for the text, then which pairs to verify, then analyses. "2" runs the examples. "3" runs the benchmark. <code>default</code> handles anything else. <code>break</code> ends each case.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 98</span>     // ----------------------------------------------------------------------------------- actions
+<span class="ln"> 99</span>     private static void analyseAndPrint(String text, String pairChoice) {
+<span class="ln">100</span>         SuffixAnalysis analysis = SuffixAnalysis.of(text);
+<span class="ln">101</span>         List&lt;Integer&gt; pairs = parsePairChoice(pairChoice, analysis);
+<span class="ln">102</span>         ConsoleReport.printFullReport(analysis, pairs);
+<span class="ln">103</span>     }
+<span class="ln">104</span> 
+<span class="ln">105</span>     private static void runExamples() {
+<span class="ln">106</span>         for (int k = 0; k &lt; EXAMPLES.length; k++) {
+<span class="ln">107</span>             System.out.println();
+<span class="ln">108</span>             System.out.println(&quot;##########################################################################&quot;);
+<span class="ln">109</span>             System.out.println(&quot; EXAMPLE &quot; + (k + 1) + &quot; of &quot; + EXAMPLES.length + &quot;: \&quot;&quot; + EXAMPLES[k][0] + &quot;\&quot;&quot;);
+<span class="ln">110</span>             System.out.println(&quot; &quot; + EXAMPLES[k][1]);
+<span class="ln">111</span>             System.out.println(&quot;##########################################################################&quot;);
+<span class="ln">112</span>             analyseAndPrint(EXAMPLES[k][0], &quot;all&quot;);
+<span class="ln">113</span>         }
+<span class="ln">114</span>     }</pre><div class="explain"><span class="lines">lines 98–114</span> <code>analyseAndPrint</code>: run the pipeline, work out which pairs to verify, print the full report.<br><code>runExamples</code>: for each example, print a banner and analyse it with <b>all</b> pairs verified.</div></div>
+<div class="chunk"><pre class="code"><span class="ln">116</span>     /**
+<span class="ln">117</span>      * Turns the user&#x27;s answer into sorted positions to verify:
+<span class="ln">118</span>      *   empty / null -&gt; default pick (first, middle, last, longest LCP)
+<span class="ln">119</span>      *   &quot;all&quot;        -&gt; every adjacent pair
+<span class="ln">120</span>      *   &quot;1 3 5&quot;      -&gt; those positions (invalid ones are reported and skipped)
+<span class="ln">121</span>      */
+<span class="ln">122</span>     private static List&lt;Integer&gt; parsePairChoice(String choice, SuffixAnalysis analysis) {
+<span class="ln">123</span>         if (choice == null || choice.trim().isEmpty()) {
+<span class="ln">124</span>             return AdjacentPairVerifier.defaultSelection(analysis);
+<span class="ln">125</span>         }
+<span class="ln">126</span>         List&lt;Integer&gt; positions = new ArrayList&lt;Integer&gt;();
+<span class="ln">127</span>         if (choice.trim().equalsIgnoreCase(&quot;all&quot;)) {
+<span class="ln">128</span>             for (int r = 1; r &lt; analysis.length(); r++) {
+<span class="ln">129</span>                 positions.add(r);
+<span class="ln">130</span>             }
+<span class="ln">131</span>             return positions;
+<span class="ln">132</span>         }
+<span class="ln">133</span>         for (String token : choice.trim().split(&quot;[\\s,]+&quot;)) {
+<span class="ln">134</span>             try {
+<span class="ln">135</span>                 int r = Integer.parseInt(token);
+<span class="ln">136</span>                 if (r &gt;= 1 &amp;&amp; r &lt; analysis.length()) {
+<span class="ln">137</span>                     positions.add(r);
+<span class="ln">138</span>                 } else {
+<span class="ln">139</span>                     System.out.println(&quot;  Skipping &quot; + r + &quot;: valid pair positions are 1 to &quot; + (analysis.length() - 1));
+<span class="ln">140</span>                 }
+<span class="ln">141</span>             } catch (NumberFormatException e) {
+<span class="ln">142</span>                 System.out.println(&quot;  Skipping \&quot;&quot; + token + &quot;\&quot;: not a number&quot;);
+<span class="ln">143</span>             }
+<span class="ln">144</span>         }
+<span class="ln">145</span>         return positions;
+<span class="ln">146</span>     }</pre><div class="explain"><span class="lines">lines 116–146</span> <b>parsePairChoice</b> turns the user's answer into positions:<br>• empty: the default pick;<br>• "all": every pair;<br>• otherwise split on spaces/commas (<code>"[\\s,]+"</code> is a <i>regular expression</i> meaning "one or more spaces or commas"). Each piece goes through <code>Integer.parseInt</code>. <b>try/catch NumberFormatException</b> catches non-numbers ("abc") without crashing. Out-of-range numbers are reported and skipped.</div></div>
+<div class="chunk"><pre class="code"><span class="ln">148</span>     private static void printJson(SuffixAnalysis analysis) {
+<span class="ln">149</span>         System.out.println(&quot;{\&quot;sa\&quot;:&quot; + Arrays.toString(analysis.suffixArray).replace(&quot; &quot;, &quot;&quot;)
+<span class="ln">150</span>                 + &quot;,\&quot;rank\&quot;:&quot; + Arrays.toString(analysis.rankArray).replace(&quot; &quot;, &quot;&quot;)
+<span class="ln">151</span>                 + &quot;,\&quot;lcp\&quot;:&quot; + Arrays.toString(analysis.lcpArray()).replace(&quot; &quot;, &quot;&quot;)
+<span class="ln">152</span>                 + &quot;,\&quot;kasaiComparisons\&quot;:&quot; + analysis.kasai.characterComparisons
+<span class="ln">153</span>                 + &quot;,\&quot;naiveComparisons\&quot;:&quot; + analysis.naive.characterComparisons + &quot;}&quot;);
+<span class="ln">154</span>     }</pre><div class="explain"><span class="lines">lines 148–154</span> Prints the arrays as JSON text, e.g. <code>{"sa":[5,3,1,0,4,2],…}</code>. The web checker compares this with the JavaScript version.</div></div>
+<div class="chunk"><pre class="code"><span class="ln">156</span>     // ----------------------------------------------------------------------------------- helpers
+<span class="ln">157</span>     private static String ask(Scanner input, String prompt) {
+<span class="ln">158</span>         System.out.print(prompt);
+<span class="ln">159</span>         return input.hasNextLine() ? input.nextLine() : null;   // null = input closed (Ctrl+D / end of file)
+<span class="ln">160</span>     }
+<span class="ln">161</span> 
+<span class="ln">162</span>     private static String joinFrom(String[] args, int start) {
+<span class="ln">163</span>         StringBuilder b = new StringBuilder();
+<span class="ln">164</span>         for (int i = start; i &lt; args.length; i++) {
+<span class="ln">165</span>             if (i &gt; start) {
+<span class="ln">166</span>                 b.append(&#x27; &#x27;);
+<span class="ln">167</span>             }
+<span class="ln">168</span>             b.append(args[i]);
+<span class="ln">169</span>         }
+<span class="ln">170</span>         return b.toString();
+<span class="ln">171</span>     }</pre><div class="explain"><span class="lines">lines 156–171</span> <code>ask</code>: show a prompt, read one line. It returns <code>null</code> if input ended, so the program never crashes on end of input.<br><code>joinFrom</code>: glue words back together with spaces using a <b>StringBuilder</b> (an efficient way to build text piece by piece).</div></div>
+<div class="chunk"><pre class="code"><span class="ln">173</span>     private static void printBanner() {
+<span class="ln">174</span>         System.out.println();
+<span class="ln">175</span>         System.out.println(&quot;  ==============================================================&quot;);
+<span class="ln">176</span>         System.out.println(&quot;   SUFFIX SIMILARITY REPORT  -  Kasai LCP (Case Study 89, CO3)&quot;);
+<span class="ln">177</span>         System.out.println(&quot;   suffix array  -&gt;  rank array  -&gt;  LCP array  -&gt;  verification&quot;);
+<span class="ln">178</span>         System.out.println(&quot;  ==============================================================&quot;);
+<span class="ln">179</span>         System.out.println();
+<span class="ln">180</span>     }
+<span class="ln">181</span> 
+<span class="ln">182</span>     private static void printHelp() {
+<span class="ln">183</span>         System.out.println(&quot;Usage:&quot;);
+<span class="ln">184</span>         System.out.println(&quot;  java -cp out kasai.Main                  interactive menu&quot;);
+<span class="ln">185</span>         System.out.println(&quot;  java -cp out kasai.Main --text &lt;text&gt;    analyse one text&quot;);
+<span class="ln">186</span>         System.out.println(&quot;  java -cp out kasai.Main --examples       built-in normal and boundary cases&quot;);
+<span class="ln">187</span>         System.out.println(&quot;  java -cp out kasai.Main --bench          Kasai vs naive benchmark&quot;);
+<span class="ln">188</span>         System.out.println(&quot;  java -cp out kasai.Main --json &lt;text&gt;    arrays as JSON&quot;);
+<span class="ln">189</span>     }
+<span class="ln">190</span> }</pre><div class="explain"><span class="lines">lines 173–190</span> Prints the title box and the help text. Plain output only.</div></div>
+<h2 class="file">src/kasai/report/ConsoleReport.java</h2>
+<div class="oneline"><b>In one line:</b> Prints the 6 report sections as tables.</div>
+<p>This is presentation code. Know what each section shows; the formatting details matter less.</p>
+<div class="chunk"><pre class="code"><span class="ln">  1</span> package kasai.report;
+<span class="ln">  2</span> 
+<span class="ln">  3</span> import java.util.Arrays;
+<span class="ln">  4</span> import java.util.List;
+<span class="ln">  5</span> 
+<span class="ln">  6</span> import kasai.model.KasaiStep;
+<span class="ln">  7</span> import kasai.model.SuffixAnalysis;
+<span class="ln">  8</span> import kasai.verify.AdjacentPairVerifier;
+<span class="ln">  9</span> import kasai.verify.AdjacentPairVerifier.PairCheck;</pre><div class="explain"><span class="lines">lines 1–9</span> Imports.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 11</span> /**
+<span class="ln"> 12</span>  * Prints a SuffixAnalysis as readable console tables.
+<span class="ln"> 13</span>  *
+<span class="ln"> 14</span>  * Sections (in this order):
+<span class="ln"> 15</span>  *   1. Input                 - the text with every position numbered
+<span class="ln"> 16</span>  *   2. Suffix array + LCP    - sorted suffixes; the part shared with the row above is shown in [brackets]
+<span class="ln"> 17</span>  *   3. Rank array            - text position -&gt; sorted position, plus an inverse check
+<span class="ln"> 18</span>  *   4. Kasai dry run         - the state table, one row per text position
+<span class="ln"> 19</span>  *   5. Pair verification     - selected adjacent pairs checked independently
+<span class="ln"> 20</span>  *   6. Summary               - the three arrays on one line each, and Kasai vs naive work
+<span class="ln"> 21</span>  */</pre><div class="explain"><span class="lines">lines 11–21</span> Comment listing the 6 sections, in print order.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 22</span> public final class ConsoleReport {
+<span class="ln"> 23</span> 
+<span class="ln"> 24</span>     /** Long suffixes are shortened to this many characters so tables stay readable. */
+<span class="ln"> 25</span>     private static final int MAX_SUFFIX_CHARS_SHOWN = 40;
+<span class="ln"> 26</span>     /** The dry-run table is only printed for texts up to this length. */
+<span class="ln"> 27</span>     private static final int MAX_LENGTH_FOR_DRY_RUN = 60;
+<span class="ln"> 28</span> 
+<span class="ln"> 29</span>     private ConsoleReport() { }</pre><div class="explain"><span class="lines">lines 22–29</span> Two constants: suffixes longer than 40 characters are shortened with "...", and the dry-run table is only printed when n ≤ 60, so the screen stays readable.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 31</span>     public static void printFullReport(SuffixAnalysis analysis, List&lt;Integer&gt; pairsToVerify) {
+<span class="ln"> 32</span>         printInput(analysis);
+<span class="ln"> 33</span>         if (analysis.length() == 0) {
+<span class="ln"> 34</span>             System.out.println(&quot;  The text is empty: it has no suffixes, so all three arrays are empty: []&quot;);
+<span class="ln"> 35</span>             System.out.println();
+<span class="ln"> 36</span>             return;
+<span class="ln"> 37</span>         }
+<span class="ln"> 38</span>         printSuffixArrayTable(analysis);
+<span class="ln"> 39</span>         printRankArray(analysis);
+<span class="ln"> 40</span>         printKasaiDryRun(analysis);
+<span class="ln"> 41</span>         printVerification(AdjacentPairVerifier.check(analysis, pairsToVerify), analysis.length());
+<span class="ln"> 42</span>         printSummary(analysis);
+<span class="ln"> 43</span>     }</pre><div class="explain"><span class="lines">lines 31–43</span> Prints the sections in order. <b>Boundary case:</b> for empty text it prints the input and the message "all three arrays are empty", then stops (<code>return</code>).</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 45</span>     // ----------------------------------------------------------------------------------- 1. input
+<span class="ln"> 46</span>     public static void printInput(SuffixAnalysis analysis) {
+<span class="ln"> 47</span>         heading(&quot;1. INPUT&quot;);
+<span class="ln"> 48</span>         System.out.println(&quot;  Text   : \&quot;&quot; + analysis.text + &quot;\&quot;&quot;);
+<span class="ln"> 49</span>         System.out.println(&quot;  Length : n = &quot; + analysis.length());
+<span class="ln"> 50</span>         if (analysis.length() &gt; 0 &amp;&amp; analysis.length() &lt;= MAX_LENGTH_FOR_DRY_RUN) {
+<span class="ln"> 51</span>             int width = cellWidth(analysis.length());
+<span class="ln"> 52</span>             StringBuilder positions = new StringBuilder(&quot;  pos    :&quot;);
+<span class="ln"> 53</span>             StringBuilder chars = new StringBuilder(&quot;  char   :&quot;);
+<span class="ln"> 54</span>             for (int i = 0; i &lt; analysis.length(); i++) {
+<span class="ln"> 55</span>                 positions.append(pad(String.valueOf(i), width));
+<span class="ln"> 56</span>                 chars.append(pad(visible(analysis.text.charAt(i)), width));
+<span class="ln"> 57</span>             }
+<span class="ln"> 58</span>             System.out.println(positions);
+<span class="ln"> 59</span>             System.out.println(chars);
+<span class="ln"> 60</span>         }
+<span class="ln"> 61</span>         System.out.println();
+<span class="ln"> 62</span>     }</pre><div class="explain"><span class="lines">lines 45–62</span> Section 1: the text, n, and two aligned rows (positions and characters). <code>pad</code> right-aligns each cell; <code>visible</code> shows a space as <code>' '</code>.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 64</span>     // ------------------------------------------------------------------- 2. suffix array + LCP
+<span class="ln"> 65</span>     public static void printSuffixArrayTable(SuffixAnalysis analysis) {
+<span class="ln"> 66</span>         heading(&quot;2. SUFFIX ARRAY and LCP ARRAY (suffixes in sorted order)&quot;);
+<span class="ln"> 67</span>         System.out.println(&quot;  [brackets] = characters shared with the suffix in the row above = LCP[r]&quot;);
+<span class="ln"> 68</span>         System.out.println();
+<span class="ln"> 69</span>         System.out.println(&quot;     r | SA[r] | LCP[r] | suffix&quot;);
+<span class="ln"> 70</span>         System.out.println(&quot;  -----+-------+--------+-----------------------------------------------&quot;);
+<span class="ln"> 71</span>         int[] lcp = analysis.lcpArray();
+<span class="ln"> 72</span>         for (int r = 0; r &lt; analysis.length(); r++) {
+<span class="ln"> 73</span>             String suffix = analysis.suffixAtSortedPosition(r);
+<span class="ln"> 74</span>             String lcpShown = r == 0 ? &quot;-&quot; : String.valueOf(lcp[r]);
+<span class="ln"> 75</span>             String marked = &quot;[&quot; + suffix.substring(0, lcp[r]) + &quot;]&quot; + suffix.substring(lcp[r]);
+<span class="ln"> 76</span>             if (r == 0 || lcp[r] == 0) {
+<span class="ln"> 77</span>                 marked = suffix;
+<span class="ln"> 78</span>             }
+<span class="ln"> 79</span>             System.out.printf(&quot;  %4d | %5d | %6s | %s%n&quot;, r, analysis.suffixArray[r], lcpShown, shorten(marked));
+<span class="ln"> 80</span>         }
+<span class="ln"> 81</span>         System.out.println(&quot;  (LCP[0] has no row above it, so it is defined as 0 and shown as &#x27;-&#x27;)&quot;);
+<span class="ln"> 82</span>         System.out.println();
+<span class="ln"> 83</span>     }</pre><div class="explain"><span class="lines">lines 64–83</span> Section 2: one row per sorted position r, showing r, SA[r], LCP[r] ("-" for r = 0) and the suffix. The first LCP[r] characters are wrapped in <b>[brackets]</b>: that's the part shared with the row above.<br><code>printf("%4d | %5d | %6s | %s%n", …)</code>: <code>%4d</code> = whole number padded to 4 wide, <code>%s</code> = text, <code>%n</code> = new line.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 85</span>     // ------------------------------------------------------------------------------ 3. rank array
+<span class="ln"> 86</span>     public static void printRankArray(SuffixAnalysis analysis) {
+<span class="ln"> 87</span>         heading(&quot;3. RANK ARRAY (inverse suffix array: text position -&gt; sorted position)&quot;);
+<span class="ln"> 88</span>         System.out.println(&quot;     i | char | rank[i] | meaning&quot;);
+<span class="ln"> 89</span>         System.out.println(&quot;  -----+------+---------+--------------------------------------------&quot;);
+<span class="ln"> 90</span>         for (int i = 0; i &lt; analysis.length(); i++) {
+<span class="ln"> 91</span>             System.out.printf(&quot;  %4d |  %-3s | %7d | suffix starting at %d is #%d in sorted order%n&quot;,
+<span class="ln"> 92</span>                     i, visible(analysis.text.charAt(i)), analysis.rankArray[i], i, analysis.rankArray[i]);
+<span class="ln"> 93</span>         }
+<span class="ln"> 94</span>         boolean inverseHolds = true;
+<span class="ln"> 95</span>         for (int r = 0; r &lt; analysis.length(); r++) {
+<span class="ln"> 96</span>             inverseHolds &amp;= analysis.rankArray[analysis.suffixArray[r]] == r;
+<span class="ln"> 97</span>         }
+<span class="ln"> 98</span>         System.out.println(&quot;  Inverse check rank[SA[r]] == r for every r: &quot; + (inverseHolds ? &quot;OK&quot; : &quot;FAILED&quot;));
+<span class="ln"> 99</span>         System.out.println();
+<span class="ln">100</span>     }</pre><div class="explain"><span class="lines">lines 85–100</span> Section 3: rank[i] for every position, then the <b>inverse check</b>: loop over r and confirm rank[SA[r]] == r. <code>a &amp;= b</code> means a = a AND b (it stays true only if every check is true).</div></div>
+<div class="chunk"><pre class="code"><span class="ln">102</span>     // ---------------------------------------------------------------------------- 4. Kasai dry run
+<span class="ln">103</span>     public static void printKasaiDryRun(SuffixAnalysis analysis) {
+<span class="ln">104</span>         heading(&quot;4. KASAI DRY RUN (state table: text positions visited in order 0, 1, 2, ...)&quot;);
+<span class="ln">105</span>         if (analysis.length() &gt; MAX_LENGTH_FOR_DRY_RUN) {
+<span class="ln">106</span>             System.out.println(&quot;  Skipped: text longer than &quot; + MAX_LENGTH_FOR_DRY_RUN + &quot; characters.&quot;);
+<span class="ln">107</span>             System.out.println();
+<span class="ln">108</span>             return;
+<span class="ln">109</span>         }
+<span class="ln">110</span>         System.out.println(&quot;  h_in  = characters carried over from the previous step (already known to match)&quot;);
+<span class="ln">111</span>         System.out.println(&quot;  cmp   = character comparisons done in this step&quot;);
+<span class="ln">112</span>         System.out.println();
+<span class="ln">113</span>         System.out.println(&quot;     i | r=rank[i] | j=SA[r-1] | h_in | cmp | LCP[r] | what happened&quot;);
+<span class="ln">114</span>         System.out.println(&quot;  -----+-----------+-----------+------+-----+--------+--------------------------------------&quot;);
+<span class="ln">115</span>         for (KasaiStep step : analysis.kasai.steps) {
+<span class="ln">116</span>             String j = step.hasPreviousSuffix() ? String.valueOf(step.previousStart) : &quot;none&quot;;
+<span class="ln">117</span>             System.out.printf(&quot;  %4d | %9d | %9s | %4d | %3d | %6s | %s%n&quot;,
+<span class="ln">118</span>                     step.textPosition, step.rank, j, step.carriedLength, step.comparisons,
+<span class="ln">119</span>                     step.hasPreviousSuffix() ? String.valueOf(step.lcpLength) : &quot;-&quot;, step.explain());
+<span class="ln">120</span>         }
+<span class="ln">121</span>         System.out.println();
+<span class="ln">122</span>     }</pre><div class="explain"><span class="lines">lines 102–122</span> Section 4: prints the saved <code>KasaiStep</code> rows: i, r, j ("none" for r = 0), h_in, comparisons, LCP and the explanation sentence. This is the <b>state table</b> from your report.</div></div>
+<div class="chunk"><pre class="code"><span class="ln">124</span>     // ------------------------------------------------------------------------ 5. pair verification
+<span class="ln">125</span>     public static void printVerification(List&lt;PairCheck&gt; checks, int textLength) {
+<span class="ln">126</span>         heading(&quot;5. VERIFICATION of selected adjacent suffix pairs (independent check)&quot;);
+<span class="ln">127</span>         if (textLength &lt; 2) {
+<span class="ln">128</span>             System.out.println(&quot;  Nothing to verify: a text with &quot; + textLength + &quot; character(s) has no adjacent pairs.&quot;);
+<span class="ln">129</span>             System.out.println();
+<span class="ln">130</span>             return;
+<span class="ln">131</span>         }
+<span class="ln">132</span>         int passed = 0;
+<span class="ln">133</span>         for (PairCheck c : checks) {
+<span class="ln">134</span>             System.out.printf(&quot;  Pair (r=%d, r=%d)  %s%n&quot;, c.sortedPosition - 1, c.sortedPosition, c.passed() ? &quot;PASS&quot; : &quot;FAIL&quot;);
+<span class="ln">135</span>             System.out.println(&quot;    upper suffix : \&quot;&quot; + shorten(c.upperSuffix) + &quot;\&quot;&quot;);
+<span class="ln">136</span>             System.out.println(&quot;    lower suffix : \&quot;&quot; + shorten(c.lowerSuffix) + &quot;\&quot;&quot;);
+<span class="ln">137</span>             System.out.println(&quot;    common prefix: \&quot;&quot; + shorten(c.commonPrefix()) + &quot;\&quot;  -&gt; counted directly = &quot; + c.directLcp
+<span class="ln">138</span>                     + &quot;, Kasai LCP[&quot; + c.sortedPosition + &quot;] = &quot; + c.kasaiLcp);
+<span class="ln">139</span>             System.out.println(&quot;    sorted order : &quot; + (c.orderCorrect ? &quot;correct (upper &lt; lower)&quot; : &quot;WRONG&quot;));
+<span class="ln">140</span>             if (c.passed()) {
+<span class="ln">141</span>                 passed++;
+<span class="ln">142</span>             }
+<span class="ln">143</span>         }
+<span class="ln">144</span>         System.out.println(&quot;  Result: &quot; + passed + &quot; of &quot; + checks.size() + &quot; selected pairs passed.&quot;);
+<span class="ln">145</span>         System.out.println();
+<span class="ln">146</span>     }</pre><div class="explain"><span class="lines">lines 124–146</span> Section 5: for each checked pair, PASS/FAIL, both suffixes, the common prefix, both counts and the order check, then "X of Y passed". For n &lt; 2 it says there are no pairs.</div></div>
+<div class="chunk"><pre class="code"><span class="ln">148</span>     // ----------------------------------------------------------------------------------- 6. summary
+<span class="ln">149</span>     public static void printSummary(SuffixAnalysis analysis) {
+<span class="ln">150</span>         heading(&quot;6. SUMMARY (required output)&quot;);
+<span class="ln">151</span>         System.out.println(&quot;  Suffix array : &quot; + Arrays.toString(analysis.suffixArray));
+<span class="ln">152</span>         System.out.println(&quot;  Rank array   : &quot; + Arrays.toString(analysis.rankArray));
+<span class="ln">153</span>         System.out.println(&quot;  LCP array    : &quot; + Arrays.toString(analysis.lcpArray()));
+<span class="ln">154</span>         String repeated = analysis.longestRepeatedSubstring();
+<span class="ln">155</span>         System.out.println(&quot;  Longest repeated substring: &quot; + (repeated.isEmpty() ? &quot;(none)&quot; : &quot;\&quot;&quot; + shorten(repeated) + &quot;\&quot;&quot;));
+<span class="ln">156</span>         System.out.println();
+<span class="ln">157</span>         int n = analysis.length();
+<span class="ln">158</span>         boolean same = Arrays.equals(analysis.kasai.lcp, analysis.naive.lcp);
+<span class="ln">159</span>         System.out.println(&quot;  Work done to build the LCP array (character comparisons):&quot;);
+<span class="ln">160</span>         System.out.printf(&quot;    Kasai : %,d   (guaranteed &lt;= 3n = %,d)%n&quot;, analysis.kasai.characterComparisons, 3L * n);
+<span class="ln">161</span>         System.out.printf(&quot;    Naive : %,d%n&quot;, analysis.naive.characterComparisons);
+<span class="ln">162</span>         System.out.println(&quot;    Both methods give the same LCP array: &quot; + (same ? &quot;YES&quot; : &quot;NO - BUG&quot;));
+<span class="ln">163</span>         System.out.println();
+<span class="ln">164</span>     }</pre><div class="explain"><span class="lines">lines 148–164</span> Section 6: the three required arrays (<code>Arrays.toString</code> prints [5, 3, 1, …]), the longest repeated substring, and Kasai vs naive comparisons.<br><code>%,d</code> prints thousands separators (127,992,000). <code>3L * n</code>: the <b>L</b> makes it <code>long</code> maths, so 3n can't overflow.<br><code>Arrays.equals(kasai, naive)</code> confirms both methods produced the same array.</div></div>
+<div class="chunk"><pre class="code"><span class="ln">166</span>     // ------------------------------------------------------------------------------------ helpers
+<span class="ln">167</span>     public static void heading(String title) {
+<span class="ln">168</span>         System.out.println(&quot;==========================================================================&quot;);
+<span class="ln">169</span>         System.out.println(&quot; &quot; + title);
+<span class="ln">170</span>         System.out.println(&quot;==========================================================================&quot;);
+<span class="ln">171</span>     }
+<span class="ln">172</span> 
+<span class="ln">173</span>     /** Makes a space visible in single-character cells. */
+<span class="ln">174</span>     private static String visible(char c) {
+<span class="ln">175</span>         return c == &#x27; &#x27; ? &quot;&#x27; &#x27;&quot; : String.valueOf(c);
+<span class="ln">176</span>     }
+<span class="ln">177</span> 
+<span class="ln">178</span>     private static String shorten(String s) {
+<span class="ln">179</span>         return s.length() &lt;= MAX_SUFFIX_CHARS_SHOWN ? s : s.substring(0, MAX_SUFFIX_CHARS_SHOWN) + &quot;...&quot;;
+<span class="ln">180</span>     }
+<span class="ln">181</span> 
+<span class="ln">182</span>     private static int cellWidth(int n) {
+<span class="ln">183</span>         return Math.max(4, String.valueOf(n - 1).length() + 2);
+<span class="ln">184</span>     }
+<span class="ln">185</span> 
+<span class="ln">186</span>     private static String pad(String s, int width) {
+<span class="ln">187</span>         StringBuilder b = new StringBuilder();
+<span class="ln">188</span>         for (int i = s.length(); i &lt; width; i++) {
+<span class="ln">189</span>             b.append(&#x27; &#x27;);
+<span class="ln">190</span>         }
+<span class="ln">191</span>         return b.append(s).toString();
+<span class="ln">192</span>     }
+<span class="ln">193</span> }</pre><div class="explain"><span class="lines">lines 166–193</span> Small formatting helpers: a heading bar, showing spaces visibly, shortening long text, cell width and left-padding.</div></div>
+<h2 class="file">src/kasai/bench/ComplexityBenchmark.java</h2>
+<div class="oneline"><b>In one line:</b> Measures Kasai against naive on bigger and bigger texts.</div>
+<p>This produces the numbers in Report §8 and slide 11.</p>
+<div class="chunk"><pre class="code"><span class="ln">  1</span> package kasai.bench;
+<span class="ln">  2</span> 
+<span class="ln">  3</span> import java.util.Arrays;
+<span class="ln">  4</span> import java.util.Random;
+<span class="ln">  5</span> 
+<span class="ln">  6</span> import kasai.core.KasaiLcpBuilder;
+<span class="ln">  7</span> import kasai.core.NaiveLcpBuilder;
+<span class="ln">  8</span> import kasai.core.RankArrayBuilder;
+<span class="ln">  9</span> import kasai.core.SuffixArrayBuilder;
+<span class="ln"> 10</span> import kasai.model.LcpResult;</pre><div class="explain"><span class="lines">lines 1–10</span> Imports, including <code>Random</code> for random text.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 12</span> /**
+<span class="ln"> 13</span>  * Measures Kasai against the naive LCP method on growing inputs, to show the complexity
+<span class="ln"> 14</span>  * difference with real numbers instead of only Big-O claims.
+<span class="ln"> 15</span>  *
+<span class="ln"> 16</span>  * Two kinds of text:
+<span class="ln"> 17</span>  *   - &quot;aaaa...a&quot;        worst case for the naive method: adjacent suffixes share almost everything
+<span class="ln"> 18</span>  *   - random a/c/g/t    typical text (like DNA): short shared prefixes, both methods are fast
+<span class="ln"> 19</span>  *
+<span class="ln"> 20</span>  * We report CHARACTER COMPARISONS (exact, machine-independent) and time in milliseconds
+<span class="ln"> 21</span>  * (machine-dependent, only for a feel). Only the LCP step is timed; the suffix array is built
+<span class="ln"> 22</span>  * once beforehand and shared, so the comparison is fair.
+<span class="ln"> 23</span>  */</pre><div class="explain"><span class="lines">lines 12–23</span> Comment: two kinds of input. <b>"aaaa…"</b> is the naive method's worst case; random a/c/g/t (like DNA) is a typical case. We count <b>comparisons</b>, which are exact and the same on every computer, plus milliseconds just for a feel. Only the LCP step is timed.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 24</span> public final class ComplexityBenchmark {
+<span class="ln"> 25</span> 
+<span class="ln"> 26</span>     private static final int[] SIZES = {1_000, 2_000, 4_000, 8_000, 16_000};
+<span class="ln"> 27</span>     private static final long RANDOM_SEED = 42L;   // fixed seed -&gt; same &quot;random&quot; text every run
+<span class="ln"> 28</span> 
+<span class="ln"> 29</span>     private ComplexityBenchmark() { }</pre><div class="explain"><span class="lines">lines 24–29</span> Sizes 1,000 to 16,000 (each double the previous one, so growth is easy to see). <b>Fixed seed 42</b>: the "random" text is the same on every run, so results can be repeated.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 31</span>     public static void run() {
+<span class="ln"> 32</span>         System.out.println(&quot;==========================================================================&quot;);
+<span class="ln"> 33</span>         System.out.println(&quot; BENCHMARK: Kasai O(n) vs naive O(n^2) - LCP step only&quot;);
+<span class="ln"> 34</span>         System.out.println(&quot;==========================================================================&quot;);
+<span class="ln"> 35</span>         warmUp();
+<span class="ln"> 36</span>         runFor(&quot;Worst case for naive: \&quot;aaaa...a\&quot;&quot;, true);
+<span class="ln"> 37</span>         runFor(&quot;Typical case: random text over {a, c, g, t}&quot;, false);
+<span class="ln"> 38</span>         System.out.println(&quot;  Read it like this: when n doubles, Kasai&#x27;s work doubles (linear),&quot;);
+<span class="ln"> 39</span>         System.out.println(&quot;  while the naive method&#x27;s work on \&quot;aaa...a\&quot; grows about 4x (quadratic).&quot;);
+<span class="ln"> 40</span>         System.out.println();
+<span class="ln"> 41</span>     }</pre><div class="explain"><span class="lines">lines 31–41</span> Warms up, runs both tables, then prints how to read them.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 43</span>     private static void runFor(String title, boolean repetitive) {
+<span class="ln"> 44</span>         System.out.println(&quot;  &quot; + title);
+<span class="ln"> 45</span>         System.out.println(&quot;        n | Kasai comparisons | Naive comparisons | Naive / Kasai | Kasai ms | Naive ms&quot;);
+<span class="ln"> 46</span>         System.out.println(&quot;  --------+-------------------+-------------------+---------------+----------+---------&quot;);
+<span class="ln"> 47</span>         for (int n : SIZES) {
+<span class="ln"> 48</span>             String text = repetitive ? repeat(&#x27;a&#x27;, n) : randomDna(n);
+<span class="ln"> 49</span>             int[] suffixArray = SuffixArrayBuilder.build(text);
+<span class="ln"> 50</span>             int[] rank = RankArrayBuilder.build(suffixArray);
+<span class="ln"> 51</span> 
+<span class="ln"> 52</span>             long start = System.nanoTime();
+<span class="ln"> 53</span>             LcpResult kasai = KasaiLcpBuilder.build(text, suffixArray, rank, false);
+<span class="ln"> 54</span>             double kasaiMs = (System.nanoTime() - start) / 1e6;
+<span class="ln"> 55</span> 
+<span class="ln"> 56</span>             start = System.nanoTime();
+<span class="ln"> 57</span>             LcpResult naive = NaiveLcpBuilder.build(text, suffixArray);
+<span class="ln"> 58</span>             double naiveMs = (System.nanoTime() - start) / 1e6;
+<span class="ln"> 59</span> 
+<span class="ln"> 60</span>             if (!Arrays.equals(kasai.lcp, naive.lcp)) {
+<span class="ln"> 61</span>                 throw new IllegalStateException(&quot;Kasai and naive disagree for n = &quot; + n);
+<span class="ln"> 62</span>             }
+<span class="ln"> 63</span>             System.out.printf(&quot;  %7d | %,17d | %,17d | %12.1fx | %8.2f | %8.2f%n&quot;,
+<span class="ln"> 64</span>                     n, kasai.characterComparisons, naive.characterComparisons,
+<span class="ln"> 65</span>                     (double) naive.characterComparisons / Math.max(1, kasai.characterComparisons), kasaiMs, naiveMs);
+<span class="ln"> 66</span>         }
+<span class="ln"> 67</span>         System.out.println();
+<span class="ln"> 68</span>     }</pre><div class="explain"><span class="lines">lines 43–68</span> For each n: make the text, build SA and rank once (shared, so the comparison is fair), then time Kasai and time naive with <code>System.nanoTime()</code> (a nanosecond clock; ÷ 10⁶ gives milliseconds). If the two LCP arrays ever differ it <b>throws</b> an error. Then it prints one table row, including the ratio naive/Kasai.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 70</span>     /** Runs both methods a few times first so the JVM&#x27;s just-in-time compiler does not distort timings. */
+<span class="ln"> 71</span>     private static void warmUp() {
+<span class="ln"> 72</span>         String text = randomDna(5_000);
+<span class="ln"> 73</span>         int[] suffixArray = SuffixArrayBuilder.build(text);
+<span class="ln"> 74</span>         int[] rank = RankArrayBuilder.build(suffixArray);
+<span class="ln"> 75</span>         for (int round = 0; round &lt; 20; round++) {
+<span class="ln"> 76</span>             KasaiLcpBuilder.build(text, suffixArray, rank, false);
+<span class="ln"> 77</span>             NaiveLcpBuilder.build(text, suffixArray);
+<span class="ln"> 78</span>         }
+<span class="ln"> 79</span>     }</pre><div class="explain"><span class="lines">lines 70–79</span> <b>Warm-up</b>: Java compiles hot code to fast machine code <i>while running</i> (the JIT compiler). Running both 20 times first stops the first measurement looking unfairly slow.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 81</span>     private static String repeat(char c, int n) {
+<span class="ln"> 82</span>         char[] chars = new char[n];
+<span class="ln"> 83</span>         Arrays.fill(chars, c);
+<span class="ln"> 84</span>         return new String(chars);
+<span class="ln"> 85</span>     }
+<span class="ln"> 86</span> 
+<span class="ln"> 87</span>     private static String randomDna(int n) {
+<span class="ln"> 88</span>         Random random = new Random(RANDOM_SEED);
+<span class="ln"> 89</span>         char[] alphabet = {&#x27;a&#x27;, &#x27;c&#x27;, &#x27;g&#x27;, &#x27;t&#x27;};
+<span class="ln"> 90</span>         char[] chars = new char[n];
+<span class="ln"> 91</span>         for (int i = 0; i &lt; n; i++) {
+<span class="ln"> 92</span>             chars[i] = alphabet[random.nextInt(alphabet.length)];
+<span class="ln"> 93</span>         }
+<span class="ln"> 94</span>         return new String(chars);
+<span class="ln"> 95</span>     }
+<span class="ln"> 96</span> }</pre><div class="explain"><span class="lines">lines 81–96</span> Makes "aaa…" of length n, and random a/c/g/t text from the fixed seed.</div></div>
+<h2 class="file">test/kasai/KasaiTestSuite.java</h2>
+<div class="oneline"><b>In one line:</b> 21 automatic tests, no testing library needed.</div>
+<p>Run with <code>test.bat</code>. It ends with <i>ALL TESTS PASSED</i>, or exits with code 1 so GitHub marks the run red.</p>
+<div class="chunk"><pre class="code"><span class="ln">  1</span> package kasai;
+<span class="ln">  2</span> 
+<span class="ln">  3</span> import java.util.ArrayList;
+<span class="ln">  4</span> import java.util.Arrays;
+<span class="ln">  5</span> import java.util.Collections;
+<span class="ln">  6</span> import java.util.Comparator;
+<span class="ln">  7</span> import java.util.List;
+<span class="ln">  8</span> import java.util.Random;
+<span class="ln">  9</span> 
+<span class="ln"> 10</span> import kasai.core.KasaiLcpBuilder;
+<span class="ln"> 11</span> import kasai.core.NaiveLcpBuilder;
+<span class="ln"> 12</span> import kasai.core.RankArrayBuilder;
+<span class="ln"> 13</span> import kasai.core.SuffixArrayBuilder;
+<span class="ln"> 14</span> import kasai.model.LcpResult;
+<span class="ln"> 15</span> import kasai.model.SuffixAnalysis;
+<span class="ln"> 16</span> import kasai.verify.AdjacentPairVerifier;</pre><div class="explain"><span class="lines">lines 1–16</span> Imports.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 18</span> /**
+<span class="ln"> 19</span>  * Self-contained test suite (no JUnit needed): run it and it prints PASS/FAIL for every test.
+<span class="ln"> 20</span>  * Exit code 0 = all passed, 1 = something failed (so CI can use it).
+<span class="ln"> 21</span>  *
+<span class="ln"> 22</span>  * Groups:
+<span class="ln"> 23</span>  *   A. Known answers          - hand-checked textbook results (normal cases)
+<span class="ln"> 24</span>  *   B. Boundary cases         - empty text, 1 char, all equal, all different, spaces and capitals
+<span class="ln"> 25</span>  *   C. Random cross-checks    - 1,500 random texts compared with brute force
+<span class="ln"> 26</span>  *   D. Verifier self-test     - a deliberately wrong LCP value must be caught
+<span class="ln"> 27</span>  *   E. Linear-work guarantee  - Kasai never does more than 3n comparisons, even for n = 100,000
+<span class="ln"> 28</span>  */</pre><div class="explain"><span class="lines">lines 18–28</span> Comment: the five test groups A–E.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 29</span> public final class KasaiTestSuite {
+<span class="ln"> 30</span> 
+<span class="ln"> 31</span>     private static int passed = 0;
+<span class="ln"> 32</span>     private static final List&lt;String&gt; failures = new ArrayList&lt;String&gt;();</pre><div class="explain"><span class="lines">lines 29–32</span> Two counters shared by all tests: how many passed, and the names of the failures.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 34</span>     public static void main(String[] args) {
+<span class="ln"> 35</span>         System.out.println(&quot;Running Kasai LCP test suite...\n&quot;);</pre><div class="explain"><span class="lines">lines 34–35</span> Starts the run.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 37</span>         // A. Known answers -------------------------------------------------------------------
+<span class="ln"> 38</span>         expectArrays(&quot;banana&quot;,      new int[]{5, 3, 1, 0, 4, 2},                 new int[]{0, 1, 3, 0, 0, 2});
+<span class="ln"> 39</span>         expectArrays(&quot;mississippi&quot;, new int[]{10, 7, 4, 1, 0, 9, 8, 6, 3, 5, 2}, new int[]{0, 1, 1, 4, 0, 0, 1, 0, 2, 1, 3});
+<span class="ln"> 40</span>         expectArrays(&quot;abab&quot;,        new int[]{2, 0, 3, 1},                       new int[]{0, 2, 0, 1});
+<span class="ln"> 41</span>         expect(&quot;banana rank array&quot;, Arrays.equals(SuffixAnalysis.of(&quot;banana&quot;).rankArray, new int[]{3, 2, 5, 1, 4, 0}));
+<span class="ln"> 42</span>         expect(&quot;mississippi longest repeated substring is \&quot;issi\&quot;&quot;,
+<span class="ln"> 43</span>                 SuffixAnalysis.of(&quot;mississippi&quot;).longestRepeatedSubstring().equals(&quot;issi&quot;));</pre><div class="explain"><span class="lines">lines 37–43</span> <b>Group A, known answers:</b> banana, mississippi and abab must give exactly the hand-checked SA and LCP; banana's rank array; mississippi's longest repeat "issi".</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 45</span>         // B. Boundary cases ------------------------------------------------------------------
+<span class="ln"> 46</span>         expectArrays(&quot;&quot;,      new int[]{},                 new int[]{});
+<span class="ln"> 47</span>         expectArrays(&quot;a&quot;,     new int[]{0},                new int[]{0});
+<span class="ln"> 48</span>         expectArrays(&quot;aaaaa&quot;, new int[]{4, 3, 2, 1, 0},    new int[]{0, 1, 2, 3, 4});
+<span class="ln"> 49</span>         expectArrays(&quot;abcde&quot;, new int[]{0, 1, 2, 3, 4},    new int[]{0, 0, 0, 0, 0});
+<span class="ln"> 50</span>         expectArrays(&quot;edcba&quot;, new int[]{4, 3, 2, 1, 0},    new int[]{0, 0, 0, 0, 0});
+<span class="ln"> 51</span>         expectMatchesBruteForce(&quot;text with spaces: \&quot;to be or not to be\&quot;&quot;, &quot;to be or not to be&quot;);
+<span class="ln"> 52</span>         expectMatchesBruteForce(&quot;capitals sort before small letters: \&quot;BanANA\&quot;&quot;, &quot;BanANA&quot;);
+<span class="ln"> 53</span>         expectMatchesBruteForce(&quot;digits and symbols: \&quot;a1!a1!a\&quot;&quot;, &quot;a1!a1!a&quot;);
+<span class="ln"> 54</span>         expect(&quot;empty text: no pairs to verify&quot;, AdjacentPairVerifier.defaultSelection(SuffixAnalysis.of(&quot;&quot;)).isEmpty());
+<span class="ln"> 55</span>         expect(&quot;single char: no pairs to verify&quot;, AdjacentPairVerifier.defaultSelection(SuffixAnalysis.of(&quot;x&quot;)).isEmpty());</pre><div class="explain"><span class="lines">lines 45–55</span> <b>Group B, boundaries:</b> empty, one char, all equal, all different (ascending and descending), spaces, capitals, digits and symbols, and "no pairs to verify" for n &lt; 2.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 57</span>         // C. Random cross-checks against brute force -----------------------------------------
+<span class="ln"> 58</span>         Random random = new Random(7);
+<span class="ln"> 59</span>         String[] alphabets = {&quot;ab&quot;, &quot;abc&quot;, &quot;acgt&quot;, &quot;abcdefghijklmnopqrstuvwxyz&quot;};
+<span class="ln"> 60</span>         int randomCases = 0;
+<span class="ln"> 61</span>         boolean allRandomOk = true;
+<span class="ln"> 62</span>         for (String alphabet : alphabets) {
+<span class="ln"> 63</span>             for (int t = 0; t &lt; 375; t++) {
+<span class="ln"> 64</span>                 String text = randomText(random, alphabet, random.nextInt(81));
+<span class="ln"> 65</span>                 allRandomOk &amp;= matchesBruteForce(text);
+<span class="ln"> 66</span>                 randomCases++;
+<span class="ln"> 67</span>             }
+<span class="ln"> 68</span>         }
+<span class="ln"> 69</span>         expect(randomCases + &quot; random texts: SA, rank and LCP all match brute force&quot;, allRandomOk);</pre><div class="explain"><span class="lines">lines 57–69</span> <b>Group C, random:</b> 4 alphabets × 375 texts = <b>1,500</b> random texts of length 0–80, each compared with brute force (<code>matchesBruteForce</code>). Seed 7, so the run is repeatable. <code>allRandomOk &amp;= …</code> stays true only if all 1,500 pass.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 71</span>         // D. Verifier self-test: it must catch a wrong value ---------------------------------
+<span class="ln"> 72</span>         SuffixAnalysis honest = SuffixAnalysis.of(&quot;mississippi&quot;);
+<span class="ln"> 73</span>         boolean allPairsPass = true;
+<span class="ln"> 74</span>         for (AdjacentPairVerifier.PairCheck c : AdjacentPairVerifier.checkAll(honest)) {
+<span class="ln"> 75</span>             allPairsPass &amp;= c.passed();
+<span class="ln"> 76</span>         }
+<span class="ln"> 77</span>         expect(&quot;verifier: every correct pair of \&quot;mississippi\&quot; passes&quot;, allPairsPass);
+<span class="ln"> 78</span>         SuffixAnalysis corrupted = SuffixAnalysis.of(&quot;mississippi&quot;);
+<span class="ln"> 79</span>         corrupted.lcpArray()[3] += 1;   // deliberately break one LCP value
+<span class="ln"> 80</span>         expect(&quot;verifier: a deliberately wrong LCP[3] is reported as FAIL&quot;,
+<span class="ln"> 81</span>                 !AdjacentPairVerifier.check(corrupted, 3).passed());</pre><div class="explain"><span class="lines">lines 71–81</span> <b>Group D:</b> every real pair of mississippi must PASS. Then we <b>deliberately break</b> LCP[3] (+1) and the verifier <b>must</b> say FAIL. This proves the verifier really checks something.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 83</span>         // E. Linear-work guarantee -----------------------------------------------------------
+<span class="ln"> 84</span>         for (String bigText : new String[]{repeat(&quot;a&quot;, 100_000), randomText(random, &quot;acgt&quot;, 100_000), repeat(&quot;ab&quot;, 50_000)}) {
+<span class="ln"> 85</span>             int[] sa = SuffixArrayBuilder.build(bigText);
+<span class="ln"> 86</span>             LcpResult kasai = KasaiLcpBuilder.build(bigText, sa, RankArrayBuilder.build(sa), false);
+<span class="ln"> 87</span>             expect(&quot;n = 100,000 (&quot; + describe(bigText) + &quot;): Kasai used &quot; + kasai.characterComparisons
+<span class="ln"> 88</span>                     + &quot; comparisons &lt;= 3n&quot;, kasai.characterComparisons &lt;= 3L * bigText.length());
+<span class="ln"> 89</span>         }</pre><div class="explain"><span class="lines">lines 83–89</span> <b>Group E:</b> three texts of 100,000 characters. Kasai's comparisons must be ≤ 3n = 300,000. Measured: 99,999 / 199,988 / 99,999.</div></div>
+<div class="chunk"><pre class="code"><span class="ln"> 91</span>         // Result -----------------------------------------------------------------------------
+<span class="ln"> 92</span>         System.out.println();
+<span class="ln"> 93</span>         System.out.println(&quot;Passed: &quot; + passed + &quot;   Failed: &quot; + failures.size());
+<span class="ln"> 94</span>         if (!failures.isEmpty()) {
+<span class="ln"> 95</span>             System.out.println(&quot;Failures:&quot;);
+<span class="ln"> 96</span>             for (String f : failures) {
+<span class="ln"> 97</span>                 System.out.println(&quot;  - &quot; + f);
+<span class="ln"> 98</span>             }
+<span class="ln"> 99</span>             System.exit(1);
+<span class="ln">100</span>         }
+<span class="ln">101</span>         System.out.println(&quot;ALL TESTS PASSED&quot;);
+<span class="ln">102</span>     }</pre><div class="explain"><span class="lines">lines 91–102</span> Print the totals. If anything failed, list it and call <code>System.exit(1)</code> (a non-zero exit means "failed" to scripts and to GitHub).</div></div>
+<div class="chunk"><pre class="code"><span class="ln">104</span>     // ----------------------------------------------------------------------------- test helpers
+<span class="ln">105</span>     private static void expect(String name, boolean condition) {
+<span class="ln">106</span>         System.out.println((condition ? &quot;  PASS  &quot; : &quot;  FAIL  &quot;) + name);
+<span class="ln">107</span>         if (condition) {
+<span class="ln">108</span>             passed++;
+<span class="ln">109</span>         } else {
+<span class="ln">110</span>             failures.add(name);
+<span class="ln">111</span>         }
+<span class="ln">112</span>     }
+<span class="ln">113</span> 
+<span class="ln">114</span>     private static void expectArrays(String text, int[] expectedSa, int[] expectedLcp) {
+<span class="ln">115</span>         SuffixAnalysis a = SuffixAnalysis.of(text);
+<span class="ln">116</span>         boolean ok = Arrays.equals(a.suffixArray, expectedSa) &amp;&amp; Arrays.equals(a.lcpArray(), expectedLcp);
+<span class="ln">117</span>         expect(&quot;\&quot;&quot; + text + &quot;\&quot;: SA = &quot; + Arrays.toString(expectedSa) + &quot;, LCP = &quot; + Arrays.toString(expectedLcp), ok);
+<span class="ln">118</span>     }</pre><div class="explain"><span class="lines">lines 104–118</span> <code>expect</code> prints PASS/FAIL and counts it. <code>expectArrays</code> runs the pipeline and compares with the expected arrays.</div></div>
+<div class="chunk"><pre class="code"><span class="ln">120</span>     private static void expectMatchesBruteForce(String name, String text) {
+<span class="ln">121</span>         expect(name, matchesBruteForce(text));
+<span class="ln">122</span>     }</pre><div class="explain"><span class="lines">lines 120–122</span> Shortcut: a named test that uses the brute-force check.</div></div>
+<div class="chunk"><pre class="code"><span class="ln">124</span>     /**
+<span class="ln">125</span>      * The slow but obviously-correct reference:
+<span class="ln">126</span>      *   SA  = sort all suffix strings with String.compareTo
+<span class="ln">127</span>      *   LCP = count common characters of each adjacent pair from scratch
+<span class="ln">128</span>      * Then also checks: rank is the inverse of SA, Kasai == naive, Kasai comparisons &lt;= 3n.
+<span class="ln">129</span>      */
+<span class="ln">130</span>     private static boolean matchesBruteForce(final String text) {
+<span class="ln">131</span>         int n = text.length();
+<span class="ln">132</span>         List&lt;Integer&gt; starts = new ArrayList&lt;Integer&gt;();
+<span class="ln">133</span>         for (int i = 0; i &lt; n; i++) {
+<span class="ln">134</span>             starts.add(i);
+<span class="ln">135</span>         }
+<span class="ln">136</span>         Collections.sort(starts, new Comparator&lt;Integer&gt;() {
+<span class="ln">137</span>             @Override
+<span class="ln">138</span>             public int compare(Integer a, Integer b) {
+<span class="ln">139</span>                 return text.substring(a).compareTo(text.substring(b));
+<span class="ln">140</span>             }
+<span class="ln">141</span>         });
+<span class="ln">142</span>         int[] expectedSa = new int[n];
+<span class="ln">143</span>         int[] expectedLcp = new int[n];
+<span class="ln">144</span>         for (int r = 0; r &lt; n; r++) {
+<span class="ln">145</span>             expectedSa[r] = starts.get(r);
+<span class="ln">146</span>             if (r &gt; 0) {
+<span class="ln">147</span>                 String upper = text.substring(starts.get(r - 1));
+<span class="ln">148</span>                 String lower = text.substring(starts.get(r));
+<span class="ln">149</span>                 int k = 0;
+<span class="ln">150</span>                 while (k &lt; upper.length() &amp;&amp; k &lt; lower.length() &amp;&amp; upper.charAt(k) == lower.charAt(k)) {
+<span class="ln">151</span>                     k++;
+<span class="ln">152</span>                 }
+<span class="ln">153</span>                 expectedLcp[r] = k;
+<span class="ln">154</span>             }
+<span class="ln">155</span>         }
+<span class="ln">156</span> 
+<span class="ln">157</span>         SuffixAnalysis a = SuffixAnalysis.of(text);
+<span class="ln">158</span>         boolean rankIsInverse = true;
+<span class="ln">159</span>         for (int r = 0; r &lt; n; r++) {
+<span class="ln">160</span>             rankIsInverse &amp;= a.rankArray[a.suffixArray[r]] == r;
+<span class="ln">161</span>         }
+<span class="ln">162</span>         LcpResult naive = NaiveLcpBuilder.build(text, a.suffixArray);
+<span class="ln">163</span>         return Arrays.equals(a.suffixArray, expectedSa)
+<span class="ln">164</span>                 &amp;&amp; Arrays.equals(a.lcpArray(), expectedLcp)
+<span class="ln">165</span>                 &amp;&amp; Arrays.equals(naive.lcp, expectedLcp)
+<span class="ln">166</span>                 &amp;&amp; rankIsInverse
+<span class="ln">167</span>                 &amp;&amp; a.kasai.characterComparisons &lt;= 3L * n;
+<span class="ln">168</span>     }</pre><div class="explain"><span class="lines">lines 124–168</span> <b>Brute force, the slow but obviously correct reference:</b> sort the real suffix <i>strings</i> with <code>compareTo</code>, then count each neighbour's common prefix from scratch. Our result must match that. It also checks that rank is the inverse, that naive equals the reference, and Kasai ≤ 3n.</div></div>
+<div class="chunk"><pre class="code"><span class="ln">170</span>     private static String randomText(Random random, String alphabet, int length) {
+<span class="ln">171</span>         StringBuilder b = new StringBuilder(length);
+<span class="ln">172</span>         for (int i = 0; i &lt; length; i++) {
+<span class="ln">173</span>             b.append(alphabet.charAt(random.nextInt(alphabet.length())));
+<span class="ln">174</span>         }
+<span class="ln">175</span>         return b.toString();
+<span class="ln">176</span>     }
+<span class="ln">177</span> 
+<span class="ln">178</span>     private static String repeat(String s, int times) {
+<span class="ln">179</span>         StringBuilder b = new StringBuilder(s.length() * times);
+<span class="ln">180</span>         for (int i = 0; i &lt; times; i++) {
+<span class="ln">181</span>             b.append(s);
+<span class="ln">182</span>         }
+<span class="ln">183</span>         return b.toString();
+<span class="ln">184</span>     }
+<span class="ln">185</span> 
+<span class="ln">186</span>     private static String describe(String text) {
+<span class="ln">187</span>         return &quot;\&quot;&quot; + text.substring(0, 6) + &quot;...\&quot;&quot;;
+<span class="ln">188</span>     }
+<span class="ln">189</span> }</pre><div class="explain"><span class="lines">lines 170–189</span> Helpers: random text from an alphabet, repeating a string, and a short description for printing.</div></div>
+<h2 class="file">The launch scripts</h2>
+<h3>run.sh: Mac/Linux launcher.</h3><div class="chunk"><pre class="code"><span class="ln">  1</span> #!/usr/bin/env bash
+<span class="ln">  2</span> # Compiles the program and starts it.
+<span class="ln">  3</span> #   ./run.sh                  interactive menu
+<span class="ln">  4</span> #   ./run.sh --text banana    analyse one text
+<span class="ln">  5</span> #   ./run.sh --examples       built-in normal + boundary cases
+<span class="ln">  6</span> #   ./run.sh --bench          Kasai vs naive benchmark
+<span class="ln">  7</span> set -e
+<span class="ln">  8</span> cd &quot;$(dirname &quot;$0&quot;)&quot;
+<span class="ln">  9</span> mkdir -p out
+<span class="ln"> 10</span> javac -d out $(find src -name &quot;*.java&quot;)
+<span class="ln"> 11</span> java -cp out kasai.Main &quot;$@&quot;</pre><div class="explain"><code>set -e</code>: stop at the first error. <code>cd "$(dirname "$0")"</code>: go to the project folder. <code>javac -d out $(find src -name "*.java")</code>: compile every Java file into the <code>out</code> folder. <code>java -cp out kasai.Main "$@"</code>: run Main, passing on any words you typed ("$@").</div></div>
+<h3>run.bat: Windows launcher.</h3><div class="chunk"><pre class="code"><span class="ln">  1</span> @echo off
+<span class="ln">  2</span> REM Compiles the program and starts it.
+<span class="ln">  3</span> REM   run.bat                  interactive menu
+<span class="ln">  4</span> REM   run.bat --text banana    analyse one text
+<span class="ln">  5</span> REM   run.bat --examples       built-in normal + boundary cases
+<span class="ln">  6</span> REM   run.bat --bench          Kasai vs naive benchmark
+<span class="ln">  7</span> cd /d &quot;%~dp0&quot;
+<span class="ln">  8</span> if not exist out mkdir out
+<span class="ln">  9</span> dir /s /b src\*.java &gt; sources.txt
+<span class="ln"> 10</span> javac -d out @sources.txt
+<span class="ln"> 11</span> del sources.txt
+<span class="ln"> 12</span> java -cp out kasai.Main %*</pre><div class="explain">Same steps for Windows: <code>%~dp0</code> = this file's folder; the list of .java files is written to sources.txt, compiled with <code>javac @sources.txt</code>, then deleted. <code>%*</code> passes on your words.</div></div>
+<h3>test.sh: Test launcher.</h3><div class="chunk"><pre class="code"><span class="ln">  1</span> #!/usr/bin/env bash
+<span class="ln">  2</span> # Compiles the program + tests and runs the test suite. Exit code 0 = all tests passed.
+<span class="ln">  3</span> set -e
+<span class="ln">  4</span> cd &quot;$(dirname &quot;$0&quot;)&quot;
+<span class="ln">  5</span> mkdir -p out
+<span class="ln">  6</span> javac -d out $(find src test -name &quot;*.java&quot;)
+<span class="ln">  7</span> java -cp out kasai.KasaiTestSuite</pre><div class="explain">Compiles <code>src</code> <i>and</i> <code>test</code>, then runs <code>kasai.KasaiTestSuite</code>. (<code>test.bat</code> does the same on Windows.)</div></div>
+
+<!-- ================================================================== PART C -->
+<h1 class="part">Part C: Every diagram, explained</h1>
+
+<h2>C1. Pipeline diagram (Report Fig. 1, slide 4)</h2>
+<p><b>Read left to right:</b> Text → SuffixArray (prefix doubling) → RankArray (rank[SA[r]] = r) → KasaiLcp (O(n)) → Verifier (direct recount).
+The dashed red box is NaiveLcp, run on the side only for comparison. Above it all, <code>SuffixAnalysis.of(text)</code> runs the chain and <code>ConsoleReport</code> prints it.</p>
+<div class="say">Each box is one Java class with one job, and each needs the output of the box before it.</div>
+
+<h2>C2. Kasai flowchart (Report Fig. 2)</h2>
+<table>
+  <tr><th style="width:30%">Shape</th><th>Meaning</th></tr>
+  <tr><td>start: h = 0, then i = 0</td><td>Lines that run once before the loop</td></tr>
+  <tr><td>◇ i &lt; n ?</td><td>The <code>for</code> loop test. "no" → return LCP (finished)</td></tr>
+  <tr><td>◇ rank[i] = 0 ?</td><td>Is it the smallest suffix? "yes" → h = 0 and skip to i = i + 1 (the <code>continue</code>)</td></tr>
+  <tr><td>r = rank[i]; j = SA[r−1]</td><td>Find the upper neighbour</td></tr>
+  <tr><td>◇ T[i+h] = T[j+h] and in range?</td><td>The <code>while</code> loop. "yes" → h = h + 1 and ask again (the small loop on the right)</td></tr>
+  <tr><td>LCP[r] = h</td><td>Store the result</td></tr>
+  <tr><td>if h &gt; 0: h = h − 1</td><td>The key fact: carry h − 1</td></tr>
+  <tr><td>i = i + 1 → back to the top</td><td>Next text position (the long line on the left)</td></tr>
+</table>
+
+<h2>C3. State diagram (i, h) (Report Fig. 3)</h2>
+<p>A <b>state</b> = everything you need to know to continue: here, <b>which position i</b> we're on and <b>how many letters h</b> we already know match.
+Each step moves from state (i, h) to (i+1, h') by one of three arrows:</p>
+<ul>
+  <li><span class="rk">purple</span>: rank[i] = 0, so h' = 0 (no neighbour);</li>
+  <li><span class="lc">green</span>: match m more letters, so LCP = h + m (the dashed <span class="jj">pink</span> self-loop is "h++ while letters are equal");</li>
+  <li><span class="hh">amber</span>: carry, h' = max(LCP − 1, 0).</li>
+</ul>
+<p><b>Invariant</b> (a fact that's true at the start of every step): the first h letters of suffix i and of its upper neighbour are equal.
+<b>Banana's states:</b> (0,0) → (1,0) → (2,2) → (3,1) → (4,0) → (5,0) → end.</p>
+
+<h2>C4. Prefix-doubling table (Report §3.1, slide 5)</h2>
+<p>Each row is one round. Column "key" = the pair (rank[i], rank[i+k]) for every i; "order" = the result of sorting by that key; "new ranks" = numbers given after sorting. Explained in Part A §8.</p>
+
+<h2>C5. Dry-run / state table (Report §5, program section 4, demo stage 3)</h2>
+<table>
+  <tr><th style="width:18%">Column</th><th>Meaning</th><th style="width:28%">Example row i = 2</th></tr>
+  <tr><td>i</td><td>Which suffix we are processing (text order)</td><td>2 → "nana"</td></tr>
+  <tr><td>r = rank[i]</td><td>Its sorted place, and where LCP gets written</td><td>5</td></tr>
+  <tr><td>j = SA[r−1]</td><td>The suffix just above it in sorted order</td><td>4 → "na"</td></tr>
+  <tr><td>h_in</td><td>Letters known for free (carried)</td><td>2</td></tr>
+  <tr><td>cmp</td><td>Comparisons actually done</td><td>0 ("na" ran out)</td></tr>
+  <tr><td>LCP[r]</td><td>The value written</td><td>LCP[5] = 2</td></tr>
+  <tr><td>h out / next h</td><td>LCP − 1, carried to the next row</td><td>1</td></tr>
+</table>
+<p>"Fill order" row: LCP is written at places 3, 2, 5, 1, 4, 0, which is just rank[0…5].</p>
+
+<h2>C6. Benchmark table and growth chart (Report §8, slide 11, demo stage 5)</h2>
+<p>x-axis = text length n, y-axis = comparisons. Kasai is a nearly flat <b>straight line</b> (linear); naive on "aaa…" is a <b>curve bending upward</b> (quadratic).
+In the table, when n doubles, Kasai's column doubles while naive's column multiplies by 4. The ratio column doubles each row (500×, 1,000×, 2,000×, …).</p>
+
+<h2>C7. Complexity table (Report §8.1)</h2>
+<p>Whole program = the slowest step = the suffix array, O(n log² n). Memory = three int arrays of length n (SA, rank, LCP) plus temporary arrays, which is O(n).</p>
+
+<!-- ================================================================== PART D -->
+<h1 class="part">Part D: The web demo, file by file</h1>
+<p>The demo is extra (the case study asks for a console program). It's plain HTML, CSS and JavaScript with no libraries, so it opens offline.
+Only <code>algorithms.js</code> contains algorithm logic; it's a line-for-line twin of the Java <code>core</code> classes. Everything else is drawing and animation.</p>
+<table>
+  <tr><th style="width:26%">File</th><th>What it does</th></tr>
+  <tr><td class="mono">index.html</td><td>The page layout: the hero with the text box and presets, then the six stage sections, a footer and a toast box. Loads the scripts in order.</td></tr>
+  <tr><td class="mono">css/style.css</td><td>Dark theme, colours (cyan = SA/i, violet = rank, green = LCP, amber = h, pink = j, red = mismatch) and the animations (pop, shake, glow, slide).</td></tr>
+  <tr><td class="mono">js/algorithms.js</td><td><b>The algorithms</b>: <code>buildSuffixArray</code>, <code>buildRankArray</code>, <code>kasaiLcp</code>, <code>naiveLcp</code>, <code>commonPrefixLength</code>, <code>analyse</code>. Same logic as Java (see below).</td></tr>
+  <tr><td class="mono">js/kasai-timeline.js</td><td>Turns Kasai's steps into a list of <b>frames</b> (intro, first, select, compare, write, done). Each frame is a snapshot: h, which LCP cells are written, the message text.</td></tr>
+  <tr><td class="mono">js/stage-kasai.js</td><td>The player: draws one frame at a time; play/pause/step/scrub/speed; keyboard (Space, ←, →, R). Going back = draw an earlier frame.</td></tr>
+  <tr><td class="mono">js/stage-suffixes.js</td><td>Stage 1: suffix rows appear in text order, then slide to their sorted places; the shared part glows.</td></tr>
+  <tr><td class="mono">js/stage-rank.js</td><td>Stage 2: tokens fly from SA cells to rank cells (rank[SA[r]] = r); hovering draws a link curve.</td></tr>
+  <tr><td class="mono">js/stage-verify.js</td><td>Stage 4: pick a pair; it counts the common prefix letter by letter and checks order, then shows PASS. "Verify all" checks every pair.</td></tr>
+  <tr><td class="mono">js/stage-race.js</td><td>Stage 5: Kasai vs naive bars for your text, and a growth chart (n = 10…400) drawn on a canvas, with hover readout.</td></tr>
+  <tr><td class="mono">js/effects.js</td><td>Eye candy: floating letters background, particle bursts, count-up numbers, toast messages, scroll reveal, active nav highlight.</td></tr>
+  <tr><td class="mono">js/ui-helpers.js</td><td>Small helpers to create elements and letter tiles; shows a space as ␣; respects "reduced motion" settings.</td></tr>
+  <tr><td class="mono">js/app.js</td><td>Glue: reads the text box (max 24 chars), runs <code>analyse</code>, tells every stage to redraw, keeps the text in the URL (<code>#t=banana</code>).</td></tr>
+  <tr><td class="mono">tools/check-web-matches-java.js</td><td>Runs 300 texts through Java (<code>--json</code>) and through algorithms.js and compares everything: 0 mismatches.</td></tr>
+</table>
+<h3>algorithms.js vs the Java code: the only differences</h3>
+<ul>
+  <li>JavaScript arrays can be sorted with a function directly (<code>order.sort(fn)</code>), so there's no need for an Integer[] array. The comparator returns <code>a − b</code> (safe here because the numbers are small).</li>
+  <li><code>text[i]</code> instead of <code>charAt(i)</code>; <code>ch.charCodeAt(0)</code> gives the character code.</li>
+  <li>Kasai's steps also store every single comparison (<code>compares: [{offset, equal}]</code>) and why the step ended ("mismatch" or "ended"), so the animation can show each letter being checked.</li>
+  <li>Everything sits inside <code>(function (root) { … })(window)</code>, an <i>IIFE</i>: a wrapper that keeps its variables private. The last lines export the functions to the browser (<code>window.KasaiAlgorithms</code>) and to Node (for the checker).</li>
+</ul>
+<h3>Deployment files</h3>
+<ul>
+  <li><code>.github/workflows/ci.yml</code>: on every push, GitHub starts a fresh Linux machine, installs Java 17 and Node 20, runs <code>./test.sh</code>, the examples and the web checker. All green = tick.</li>
+  <li><code>.github/workflows/pages.yml</code>: on every push to main, uploads the <code>web/</code> folder to GitHub Pages, which makes the live site.</li>
+</ul>
+
+<!-- ================================================================== PART E -->
+<h1 class="part">Part E: Viva question bank</h1>
+
+<h2>E1. Concepts</h2>
+<div class="qa"><b class="q">What is a suffix? How many does a text of length n have?</b><div class="a">The text from a position to the end. n of them (suffix 0 … suffix n−1).</div></div>
+<div class="qa"><b class="q">What is a suffix array? Why store numbers, not strings?</b><div class="a">Start positions of the suffixes in sorted order. Strings would need O(n²) memory; numbers need O(n).</div></div>
+<div class="qa"><b class="q">What is the rank array? How are SA and rank related?</b><div class="a">rank[i] = sorted place of suffix i. They're inverses: rank[SA[r]] = r and SA[rank[i]] = i.</div></div>
+<div class="qa"><b class="q">Define LCP[r]. Why is LCP[0] = 0?</b><div class="a">Shared starting letters of sorted suffixes r−1 and r. Place 0 has nothing above it.</div></div>
+<div class="qa"><b class="q">State Kasai's key lemma and prove it.</b><div class="a">LCP(i+1) ≥ LCP(i) − 1. Removing the same first letter keeps the order and leaves h−1 shared letters with suffix j+1. The real neighbour of i+1 lies between j+1 and i+1, so it shares at least those h−1 letters. (Part A §11.)</div></div>
+<div class="qa"><b class="q">Why is Kasai O(n)?</b><div class="a">≤ n mismatches (one per step). h ≤ n and decreases ≤ n times, so it increases ≤ 2n times. Total ≤ 3n comparisons.</div></div>
+<div class="qa"><b class="q">What is amortized analysis?</b><div class="a">Bounding the total cost over all steps instead of the worst single step. One Kasai step can be long, but the total is ≤ 3n.</div></div>
+<div class="qa"><b class="q">Complexity of each part and of the whole program?</b><div class="a">SA O(n log² n), rank O(n), Kasai O(n), naive O(n²) worst case, verification O(n) per pair. Whole program O(n log² n) time, O(n) space.</div></div>
+<div class="qa"><b class="q">Explain prefix doubling in one sentence.</b><div class="a">Sort suffixes by their first 2k letters using the pair (rank of first k, rank of next k) from the previous round, doubling k until all ranks differ.</div></div>
+<div class="qa"><b class="q">Why at most log n rounds?</b><div class="a">Round k compares 2k letters. Once 2k ≥ n, every suffix is compared over its full length, so ties are impossible.</div></div>
+<div class="qa"><b class="q">Give uses of the LCP array.</b><div class="a">Longest repeated substring (max LCP), counting distinct substrings (n(n+1)/2 − ΣLCP), pattern search, DNA repeats, plagiarism detection.</div></div>
+<div class="qa"><b class="q">How many distinct substrings does "banana" have?</b><div class="a">6·7/2 − (0+1+3+0+0+2) = 21 − 6 = 15.</div></div>
+<div class="qa"><b class="q">Alternatives to Kasai?</b><div class="a">Naive O(n²); hashing + binary search O(n log n), which can be wrong on collisions; suffix tree O(n) but heavy; the Φ/PLCP variant (same idea, cache-friendly).</div></div>
+<div class="qa"><b class="q">Could the suffix array be built faster?</b><div class="a">Yes: O(n log n) with radix sort in the doubling, or O(n) with SA-IS/DC3. They're much longer to write. Kasai stays O(n) either way.</div></div>
+<div class="qa"><b class="q">What's the difference between a suffix tree and a suffix array?</b><div class="a">A suffix tree is a trie of all suffixes: powerful, but it needs many pointers (10–20× the memory). SA + LCP give much the same information with three int arrays.</div></div>
+
+<h2>E2. About specific code</h2>
+<div class="qa"><b class="q">Which line is "the Kasai trick"?</b><div class="a"><code>if (h &gt; 0) h--;</code> in KasaiLcpBuilder, together with <code>int h = 0;</code> being declared outside the loop so its value carries over.</div></div>
+<div class="qa"><b class="q">Why is LCP written to lcp[r] and not lcp[i]?</b><div class="a">The LCP array is indexed by sorted place. Suffix i is at place r = rank[i], so that's where its value belongs. That's why it fills out of order.</div></div>
+<div class="qa"><b class="q">What does <code>while (i + h &lt; n &amp;&amp; j + h &lt; n)</code> protect against?</b><div class="a">Reading past the end of the text when a suffix runs out. Without it charAt would throw StringIndexOutOfBoundsException.</div></div>
+<div class="qa"><b class="q">Why <code>Integer[] order</code> and not <code>int[]</code> in SuffixArrayBuilder?</b><div class="a">Java's Arrays.sort with a custom Comparator only works on object arrays; int[] can only be sorted in natural order.</div></div>
+<div class="qa"><b class="q">What is ENDED = −1 for?</b><div class="a">The second-half rank of a suffix that has run out. −1 is below every real rank, so shorter suffixes sort first ("an" &lt; "ana"). It replaces a "$" sentinel.</div></div>
+<div class="qa"><b class="q">What does <code>rank[i] = text.charAt(i)</code> do?</b><div class="a">Starts the ranks as character codes ('a' = 97), i.e. sorted by the first letter.</div></div>
+<div class="qa"><b class="q">How does the doubling loop know it's finished?</b><div class="a"><code>rank[order[n-1]] == n-1</code>: ranks have no gaps, so if the largest is n−1, all n are different. <code>k &gt;= n</code> is a safety stop.</div></div>
+<div class="qa"><b class="q">Why a separate nextRank array?</b><div class="a">While giving out new ranks, the comparator still reads the old ranks. Writing into the same array would mix old and new values.</div></div>
+<div class="qa"><b class="q">Why is totalComparisons a long?</b><div class="a">To be safe from overflow. The naive count for big n can exceed int's limit (about 2.1 billion).</div></div>
+<div class="qa"><b class="q">What is recordSteps?</b><div class="a">A switch: true saves every step for the dry-run table; false (benchmark, big tests) skips that for speed.</div></div>
+<div class="qa"><b class="q">How does the verifier stay independent?</b><div class="a">It uses only String operations: compareTo for the order, and its own character counting for the LCP. It never uses Kasai or our sort to judge the pair.</div></div>
+<div class="qa"><b class="q">What happens if I type "abc" or 99 when asked for pairs?</b><div class="a">parsePairChoice catches NumberFormatException for "abc" and reports out-of-range numbers. Both are skipped with a message, and the program doesn't crash.</div></div>
+<div class="qa"><b class="q">What does the program do for empty input?</b><div class="a">The SA builder returns an empty array; the report prints "all three arrays are empty" and stops. No crash.</div></div>
+<div class="qa"><b class="q">Why is the dry run only printed for n ≤ 60?</b><div class="a">So the screen stays readable. The arrays are still computed for any length.</div></div>
+<div class="qa"><b class="q">What do the tests prove, in short?</b><div class="a">Known answers, boundary cases, 1,500 random texts equal brute force, the verifier catches a planted error, and ≤ 3n comparisons at n = 100,000.</div></div>
+
+<h2>E3. "What if…?" questions</h2>
+<div class="qa"><b class="q">What if we deleted <code>if (h &gt; 0) h--;</code>?</b><div class="a">h would carry over <i>without</i> losing 1, which can over-count: the next pair might share only h−1 letters, but we'd assume h. The results become <b>wrong</b>.</div></div>
+<div class="qa"><b class="q">What if we set h = 0 at every step instead?</b><div class="a">Still correct, but it becomes the naive method: O(n²) on "aaa…".</div></div>
+<div class="qa"><b class="q">What if Kasai visited suffixes in sorted order?</b><div class="a">The carry-over fact no longer applies (it links i to i+1 in the <i>text</i>), so no letters could be reused.</div></div>
+<div class="qa"><b class="q">What if there were no rank array?</b><div class="a">To find suffix i's place we'd have to search the SA, O(n) per step, O(n²) total. That would destroy the linear time.</div></div>
+<div class="qa"><b class="q">What if the text has capitals and spaces?</b><div class="a">They're compared by character code (space &lt; capitals &lt; small letters). It works, and the tests cover it.</div></div>
+<div class="qa"><b class="q">What if the text is all one letter?</b><div class="a">SA is in reverse order (shortest suffix first), LCP = [0,1,2,…,n−1]. This is the naive method's worst case; Kasai needs n−1 comparisons.</div></div>
+<div class="qa"><b class="q">What if all letters are different?</b><div class="a">Every LCP is 0; one comparison per pair. Kasai and naive do the same work.</div></div>
+<div class="qa"><b class="q">What if we used ENDED = 0 instead of −1?</b><div class="a">A suffix that ran out would tie with suffixes whose next part has rank 0, so the order could be wrong. −1 must be below every real rank.</div></div>
+<div class="qa"><b class="q">What if the input had emojis?</b><div class="a">Java strings store some symbols (emoji) as two char units. The program still works, but it sorts by those code units (an assumption stated in the report).</div></div>
+<div class="qa"><b class="q">Is the <code>h = 0</code> at r = 0 necessary?</b><div class="a">It's a safety line. When we reach the smallest suffix, h is already 0, because a positive h would mean someone is above it.</div></div>
+
+<h2>E4. Tricky / show-off questions</h2>
+<div class="qa"><b class="q">Kasai is O(n). Is the whole program O(n)?</b><div class="a">No. The suffix array step is O(n log² n) and dominates. With SA-IS it could be O(n) overall.</div></div>
+<div class="qa"><b class="q">Exactly how many comparisons on "aaa…a" (n letters)?</b><div class="a">Kasai: n−1 (each step finds the match by running out, then carries). Naive: n(n−1)/2.</div></div>
+<div class="qa"><b class="q">Why do sorted neighbours have the biggest common prefixes?</b><div class="a">Everything sorted between two strings shares their common prefix, so the closest strings share the most (the dictionary argument).</div></div>
+<div class="qa"><b class="q">Why count comparisons and not just time?</b><div class="a">Comparisons are exact and machine-independent; time depends on the computer, other programs and Java's JIT warm-up.</div></div>
+<div class="qa"><b class="q">What is the JIT warm-up in the benchmark?</b><div class="a">Java compiles frequently used code to fast machine code while running. Running both methods first makes the measured runs fair.</div></div>
+<div class="qa"><b class="q">How do you know the web demo is correct?</b><div class="a">tools/check-web-matches-java.js compares it with the Java program on 300 texts (0 mismatches), and CI runs this on every push.</div></div>
+
+<div class="box key" style="margin-top:14px"><b>Final memory card.</b> SA = sorted starts. rank = inverse (O(1) lookup).
+Kasai: text order, j = SA[rank[i]−1], start at h, write lcp[rank[i]], keep h−1. ≤ 3n comparisons, O(n). Naive O(n²).
+Whole program O(n log² n) time, O(n) space. Verified by direct recount, brute force and 21 tests.</div>
+</body>
+</html>
