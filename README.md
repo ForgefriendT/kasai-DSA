@@ -38,6 +38,11 @@ Extra material: [Project Walkthrough](docs/Project_Walkthrough.pdf) (what was as
 
 Needs **Java 8 or newer** (`java -version` to check). No libraries, no build tool.
 
+**Mac: one file does everything:** double-click **`Start.command`**.
+It opens the web demo, checks Java (and opens the download page if it's missing), compiles, and shows a menu
+(run the program, banana, examples, tests, benchmark, open the PDFs).
+First time only: macOS may block it. Right-click → **Open** → **Open**.
+
 **Windows**
 ```bat
 run.bat
