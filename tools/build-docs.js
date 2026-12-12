@@ -7,6 +7,7 @@ const DOCS = path.join(__dirname, '..', 'docs');
 const JOBS = [
   { src: 'report.html',         out: 'Case_Study_89_Report.pdf', a4: true },
   { src: 'learning-guide.html', out: 'Learning_Guide.pdf',       a4: true },
+  { src: 'walkthrough.html',     out: 'Project_Walkthrough.pdf',  a4: true },
   { src: 'presentation.html',   out: 'Presentation.pdf',         a4: false },
 ];
 

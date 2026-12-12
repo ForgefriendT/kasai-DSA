@@ -27,7 +27,9 @@
 | Verify selected adjacent suffix pairs | Program section 5 (choose pairs, `all`, or a default pick) + web demo stage 4 |
 | Complexity vs the straightforward approach | `run --bench` + report Section 8 + web demo stage 5 |
 
-Extra material: [Learning Guide](docs/Learning_Guide.pdf) (start here if new to the topic) ·
+**Live demo online:** https://forgefriendt.github.io/kasai-DSA/
+
+Extra material: [Project Walkthrough](docs/Project_Walkthrough.pdf) (what was asked → what was built) · [Learning Guide](docs/Learning_Guide.pdf) (start here if new to the topic) ·
 [Presentation](docs/Presentation.pdf) · [Presenting script](docs/Presenting_Script.md) · [Live web demo](web/index.html)
 
 ---
@@ -76,6 +78,7 @@ Share a text with a link: `index.html#t=mississippi`.
 
 **Online:** every push to `main` publishes `web/` to GitHub Pages (`.github/workflows/pages.yml`).
 One-time setup: repository **Settings → Pages → Source: GitHub Actions**.
+After that the demo is at https://forgefriendt.github.io/kasai-DSA/
 
 ---
 

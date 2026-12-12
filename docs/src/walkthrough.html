@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Project Walkthrough: what was asked and what was built</title>
+<link rel="stylesheet" href="print.css">
+<style>
+  body { font-size: 10.4pt; }
+  .hero { background: linear-gradient(135deg, #0f1a33, #0b6d7a); color: #fff; border-radius: 10px; padding: 16px 22px; }
+  .hero h1 { color: #fff; font-size: 20pt; }
+  .hero p { color: #bdf3fa; margin: 4px 0 0; }
+  .ok { color: #15803d; font-weight: bold; }
+  .phrase { background: #eefaff; border-left: 4px solid #12b5cb; padding: 4px 10px; margin: 6px 0 2px; font-weight: bold; }
+  .means { margin: 0 0 8px 14px; }
+  td.file { font-family: "DejaVu Sans Mono", monospace; font-size: 8.8pt; white-space: nowrap; }
+  .flow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .flow div { border: 1px solid #94a3b8; border-radius: 6px; padding: 4px 9px; font-size: 9.3pt; background: #f8fafc; }
+  .flow span { color: #64748b; }
+  .check li { list-style: none; margin-left: -18px; }
+  .check li::before { content: "☐ "; color: #0b6d7a; }
+  tr { page-break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <h1>Project walkthrough: what was asked, what was built</h1>
+  <p>Case Study 89 · Suffix Similarity Report (Kasai LCP) · Fauzan Baig · 150096724092</p>
+</div>
+
+<h2>1. The question, phrase by phrase</h2>
+<div class="phrase">"A text analytics team needs the common-prefix lengths of consecutive suffixes in sorted order."</div>
+<div class="means">Sort all endings (suffixes) of a text. For each neighbouring pair, count how many starting letters they share.
+That list of counts is the <span class="lc">LCP array</span>. Example, banana → [0, 1, 3, 0, 0, 2].</div>
+<div class="phrase">"Develop a Java program using Kasai LCP…"</div>
+<div class="means">Compute that list with <b>Kasai's algorithm</b> (O(n)), not by comparing every pair from scratch (O(n²)).</div>
+<div class="phrase">"…to solve the modeled problem."</div>
+<div class="means">Model: input = one string; output = suffix array, rank array, LCP array. Written up in Report §1.</div>
+<div class="phrase">"Justify the choice of algorithm."</div>
+<div class="means">Explain why Kasai and not the alternatives: naive, hashing, suffix tree. Report §7, slide 12.</div>
+
+<h2>2. Every requirement → what was built → where to show it</h2>
+<table style="page-break-inside:auto">
+  <tr><th style="width:27%">Asked for</th><th>What I built</th><th style="width:30%">Where / how to show it</th></tr>
+  <tr><th colspan="3" style="background:#dff3f7">Objectives</th></tr>
+  <tr><td>Accept one text string</td><td>Menu option 1, or <code>--text</code>. Spaces allowed; empty text handled.</td><td><code>run.bat</code> → 1 → type a word</td></tr>
+  <tr><td>Build suffix array and inverse rank</td><td><code>SuffixArrayBuilder</code> (prefix doubling) and <code>RankArrayBuilder</code></td><td>Program output sections 2 and 3</td></tr>
+  <tr><td>Compute LCP using Kasai</td><td><code>KasaiLcpBuilder</code>. It also records every step as a dry-run table.</td><td>Output section 4; demo stage 3</td></tr>
+  <tr><td>Verify selected adjacent suffix pairs</td><td><code>AdjacentPairVerifier</code>: you choose pairs ("1 3 5", "all" or Enter). Each is recounted directly, without Kasai.</td><td>Output section 5; demo stage 4</td></tr>
+  <tr><th colspan="3" style="background:#dff3f7">Outcomes</th></tr>
+  <tr><td>Generate SA, rank, LCP arrays</td><td>Printed for every input in a summary</td><td>Output section 6</td></tr>
+  <tr><td>Correct for normal and boundary cases</td><td>6 built-in examples (banana, mississippi, a, aaaaa, abcde, empty) and 21 automated tests</td><td><code>run.bat --examples</code>, <code>test.bat</code></td></tr>
+  <tr><td>Explain complexity, compare with straightforward approach</td><td><code>NaiveLcpBuilder</code> runs alongside. Benchmark up to n = 16,000.</td><td><code>run.bat --bench</code>; Report §8; demo stage 5</td></tr>
+  <tr><th colspan="3" style="background:#dff3f7">Deliverables</th></tr>
+  <tr><td>1. Java source, runnable console, commented</td><td>10 Java files in <code>src/kasai/</code>, one job each, Java 8+, no libraries</td><td>Open <code>core/KasaiLcpBuilder.java</code></td></tr>
+  <tr><td>2. Pseudocode and diagram / state representation</td><td>Pseudocode for all 5 steps, pipeline diagram, flowchart, (i, h) state diagram</td><td>Report §3–4</td></tr>
+  <tr><td>3. Test report: ≥ 3 examples, a boundary case, a manual dry run</td><td>6 examples (4 boundary), dry runs of banana and mississippi, test table</td><td>Report §5–6; <code>docs/sample-output/</code></td></tr>
+  <tr><td>4. Analysis: justification, complexity, assumptions, SA/rank/LCP output</td><td>Alternatives table, per-stage costs, proof of ≤ 3n, measured numbers, 7 assumptions</td><td>Report §7–9</td></tr>
+  <tr><th colspan="3" style="background:#f3eefe">Extra (not required, helps you present)</th></tr>
+  <tr><td>Live animated demo</td><td>Web page with 6 stages; type any word</td><td><code>web/index.html</code> or the GitHub Pages link</td></tr>
+  <tr><td>Study + presenting material</td><td>Learning guide, 13 slides, presenting script, this walkthrough</td><td><code>docs/</code></td></tr>
+</table>
+
+<h2>3. The folder, explained</h2>
+<table>
+  <tr><th style="width:36%">File / folder</th><th>What it is</th></tr>
+  <tr><td class="file">run.bat / run.sh</td><td>Compile and start the program (Windows / Mac-Linux)</td></tr>
+  <tr><td class="file">test.bat / test.sh</td><td>Compile and run the 21 tests</td></tr>
+  <tr><td class="file">src/kasai/Main.java</td><td>Start point: the menu and the command options</td></tr>
+  <tr><td class="file">src/kasai/core/</td><td><b>The algorithms</b>: SuffixArrayBuilder, RankArrayBuilder, KasaiLcpBuilder, NaiveLcpBuilder</td></tr>
+  <tr><td class="file">src/kasai/model/</td><td>Data holders. <code>SuffixAnalysis</code> runs all steps for one text and keeps the results.</td></tr>
+  <tr><td class="file">src/kasai/verify/</td><td>The independent pair checker</td></tr>
+  <tr><td class="file">src/kasai/report/</td><td>Prints the 6 output sections</td></tr>
+  <tr><td class="file">src/kasai/bench/</td><td>Kasai vs naive timing table</td></tr>
+  <tr><td class="file">test/kasai/KasaiTestSuite.java</td><td>All tests in one file (no JUnit needed)</td></tr>
+  <tr><td class="file">web/</td><td>The live demo: <code>index.html</code>, <code>css/</code>, <code>js/</code> (one JS file per stage)</td></tr>
+  <tr><td class="file">docs/*.pdf</td><td>Report, learning guide, presentation, this walkthrough</td></tr>
+  <tr><td class="file">docs/sample-output/</td><td>Real saved program output (backup if Java is missing)</td></tr>
+  <tr><td class="file">docs/src/</td><td>HTML sources of the PDFs</td></tr>
+  <tr><td class="file">tools/</td><td>Rebuild PDFs; check that the web demo matches Java exactly</td></tr>
+  <tr><td class="file">.github/workflows/</td><td>CI (runs the tests on every push) and Pages (publishes the demo)</td></tr>
+</table>
+
+<h2>4. What happens when you type "banana"</h2>
+<div class="flow">
+  <div>Main</div><span>→</span><div>SuffixAnalysis.of("banana")</div><span>→</span>
+  <div class="sa">SA [5,3,1,0,4,2]</div><span>→</span><div class="rk">rank [3,2,5,1,4,0]</div><span>→</span>
+  <div class="lc">Kasai LCP [0,1,3,0,0,2]</div><span>→</span><div>Verifier: PASS</div><span>→</span><div>ConsoleReport</div>
+</div>
+<table>
+  <tr><th style="width:30%">Output section</th><th>What to say about it</th></tr>
+  <tr><td>1. Input</td><td>The text with each position numbered</td></tr>
+  <tr><td>2. Suffix array + LCP</td><td>Suffixes in sorted order. [brackets] show the letters shared with the row above.</td></tr>
+  <tr><td>3. Rank array</td><td>Position → sorted place, plus the check rank[SA[r]] = r</td></tr>
+  <tr><td>4. Kasai dry run</td><td>One row per step: i, r, j, carried h, comparisons, LCP written. This is the state table.</td></tr>
+  <tr><td>5. Verification</td><td>Each selected pair recounted directly: PASS / FAIL</td></tr>
+  <tr><td>6. Summary</td><td>The three arrays, the longest repeated substring, Kasai vs naive comparison counts</td></tr>
+</table>
+
+<h2>5. How I made sure it is correct</h2>
+<ul>
+  <li><b>Hand-worked dry runs</b> (banana, mississippi) match the program's own tables row for row.</li>
+  <li><b>1,500 random texts</b> compared against brute force: sorting all suffix strings and counting directly.</li>
+  <li><b>Boundary cases</b>: empty, one character, all equal, all different, spaces, capitals, symbols.</li>
+  <li><b>Verifier test</b>: a wrong LCP value is put in on purpose and must be caught.</li>
+  <li><b>Speed claim</b> checked: at n = 100,000, Kasai stays under 3n comparisons.</li>
+  <li><b>Web = Java</b>: 300 texts run through both give identical arrays and counts.</li>
+  <li>GitHub runs all of this automatically on every push (the green tick in the Actions tab).</li>
+</ul>
+
+<h2>6. Before the viva: 5-minute checklist</h2>
+<ul class="check">
+  <li>Run <code>test.bat</code> once and see "ALL TESTS PASSED"</li>
+  <li>Run <code>run.bat --text banana</code> and read section 4 (the dry run)</li>
+  <li>Open the demo and play stage 3 on "banana". Point at the amber "free" letters.</li>
+  <li>Say the key idea aloud: <i>"LCP of the next suffix is at least this LCP minus one, so we carry h."</i></li>
+  <li>Say the cost: <i>"at most 3n comparisons, so O(n); naive is O(n²)."</i></li>
+  <li>Skim the 18 viva answers in the Learning Guide</li>
+</ul>
+</body>
+</html>
